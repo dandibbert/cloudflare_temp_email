@@ -13,7 +13,7 @@ import { commonParseMail } from './utils/mail_parser';
 import { isAddressExpiryEnabled, normalizeAddressExpiresAt, shouldRejectExpiryInput } from './utils/address_expiry';
 import {
     allowRandomSubdomainForDomain, checkNameBlockList, checkNameRegex, findMatchedAllowedDomain,
-    generateRandomSubdomain, getAddressCreationSubdomainMatchStatus, getNameRegex,
+    DEFAULT_NAME_REGEX, generateRandomSubdomain, getAddressCreationSubdomainMatchStatus, getNameRegex,
 } from './utils/address_creation';
 
 const MAX_RANDOM_SUBDOMAIN_ATTEMPTS = 5;
@@ -167,6 +167,7 @@ const insertAddressRecord = async (
             ).bind(address, expiry).run();
             if (success) return;
         }
+        console.error("[insertAddressRecord] insert returned success: false:", address.slice(0, 254));
         throw new Error(msgs.FailedCreateAddressMsg);
     }
 
@@ -182,6 +183,7 @@ const insertAddressRecord = async (
         ).bind(address).run();
         if (success) return;
     }
+    console.error("[insertAddressRecord] insert returned success: false:", address.slice(0, 254));
     throw new Error(msgs.FailedCreateAddressMsg);
 }
 
@@ -215,7 +217,14 @@ export const newAddress = async (
         throw new Error(msgs.AddressExpiryDisabledMsg);
     }
     // trim whitespace and remove special characters
-    name = name.trim().replace(getNameRegex(c), '')
+    const nameRegex = getNameRegex(c);
+    name = name.trim();
+    // the default filter only keeps [a-z0-9], so fold case instead of dropping uppercase letters;
+    // custom ADDRESS_REGEX rules keep their own case handling
+    if (nameRegex === DEFAULT_NAME_REGEX) {
+        name = name.toLowerCase();
+    }
+    name = name.replace(nameRegex, '')
     // check name
     if (enableCheckNameRegex) {
         await checkNameBlockList(c, name);
@@ -314,6 +323,9 @@ export const newAddress = async (
                 }
                 throw new Error(msgs.AddressAlreadyExistsMsg)
             }
+            // the generic message hides the real cause, so log it for the worker logs
+            console.error("[newAddress] failed to create address:", address.slice(0, 254),
+                typeof message === "string" ? message.slice(0, 2048) : "Unknown error")
             throw new Error(msgs.FailedCreateAddressMsg)
         }
     }
@@ -664,7 +676,7 @@ export const handleMailListQuery = async (
     const { results } = await c.env.DB.prepare(resultsQuery).bind(
         ...params, limit, offset
     ).all();
-    const resolvedResults = await resolveRawEmailList(results);
+    const resolvedResults = await resolveRawEmailList(c.env.DB, results);
     const count = offset == 0 ? await c.env.DB.prepare(
         countQuery
     ).bind(...params).first("count") : 0;
