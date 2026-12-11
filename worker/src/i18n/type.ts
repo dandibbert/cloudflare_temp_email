@@ -172,6 +172,7 @@ export type LocaleMessages = {
     TgGetMailFailedMsg: string
     TgParseMailFailedMsg: string
     TgViewMailBtnMsg: string
+    TgCopyCodeBtnMsg: string
     TgPrevBtnMsg: string
     TgNextBtnMsg: string
     TgPleaseInputCredentialMsg: string

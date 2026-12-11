@@ -7,11 +7,11 @@ import { CONSTANTS } from "../constants";
 import { getBooleanValue, getDomains, getJsonObjectValue, trimLower, htmlToText } from '../utils';
 import { TelegramSettings } from "./settings";
 import { sendTelegramAttachments } from "./tg_file_upload";
-import { isTelegramButtonTypeInvalidError, supportsTelegramWebAppButton } from "./target";
+import { isTelegramButtonTypeInvalidError, makeTelegramCopyCodeButton, sendTelegramWithCopyCode, supportsTelegramWebAppButton } from "./target";
 import { bindTelegramAddress, deleteTelegramAddress, jwtListToAddressData, tgUserNewAddress, unbindTelegramAddress, unbindTelegramByAddress } from "./common";
 import { commonParseMail } from "../utils/mail_parser";
 import { resolveRawEmail } from "../gzip";
-import { UserFromGetMe } from "telegraf/types";
+import type { InlineKeyboardButton, UserFromGetMe } from "telegraf/types";
 import i18n from "../i18n";
 import { LocaleMessages } from "../i18n/type";
 import type { ExtractResult, RawMailRow } from "../models";
@@ -485,13 +485,13 @@ export async function sendMailToTelegram(
     }
     const bot = newTelegramBot(c, c.env.TELEGRAM_BOT_TOKEN);
 
-    const buildAndSend = async (targetUserId: string, msgs: LocaleMessages) => {
+    const buildAndSend = async (targetUserId: string, msgs: LocaleMessages, isBoundMailboxPush = false) => {
         const { mail } = await parseMail(
             msgs, parsedEmailContext, address, new Date().toUTCString(), aiExtract
         );
         if (!mail) return;
         const attachments = parsedEmailContext.parsedEmail?.attachments || [];
-        const buttons = [];
+        const buttons: Array<ReturnType<typeof Markup.button.webApp>> = [];
         if (settings?.miniAppUrl && mailId && supportsTelegramWebAppButton(targetUserId)) {
             const url = new URL(settings.miniAppUrl);
             url.pathname = "/telegram_mail"
@@ -499,19 +499,24 @@ export async function sendMailToTelegram(
             buttons.push(Markup.button.webApp(msgs.TgViewMailBtnMsg, url.toString()));
         }
 
-        if (buttons.length === 0) {
-            await bot.telegram.sendMessage(targetUserId, mail);
-        } else {
+        const sendExisting = async () => {
+            if (buttons.length === 0) {
+                return bot.telegram.sendMessage(targetUserId, mail);
+            }
             try {
-                await bot.telegram.sendMessage(targetUserId, mail, {
-                    ...Markup.inlineKeyboard([...buttons])
-                });
+                return await bot.telegram.sendMessage(targetUserId, mail, Markup.inlineKeyboard(buttons));
             } catch (error) {
                 if (!isTelegramButtonTypeInvalidError(error)) throw error;
                 console.warn(`Telegram rejected web_app button for target ${targetUserId}; retrying without buttons`);
-                await bot.telegram.sendMessage(targetUserId, mail);
+                return bot.telegram.sendMessage(targetUserId, mail);
             }
-        }
+        };
+        const copyButton = makeTelegramCopyCodeButton(targetUserId, isBoundMailboxPush, msgs.TgCopyCodeBtnMsg, aiExtract);
+        await sendTelegramWithCopyCode(copyButton, (button) => bot.telegram.sendMessage(targetUserId, mail, {
+            // Telegraf 4.16's Markup helpers predate copy_text; the Bot API
+            // accepts the native inline keyboard shape directly.
+            reply_markup: { inline_keyboard: [[...buttons, button as unknown as InlineKeyboardButton]] }
+        }), sendExisting);
         // send attachments via native fetch (telegraf multipart upload is incompatible with CF Workers)
         if (getBooleanValue(c.env.ENABLE_TG_PUSH_ATTACHMENT) && attachments.length > 0) {
             const caption = `From: ${parsedEmailContext.parsedEmail?.sender || ""}\nSubject: ${parsedEmailContext.parsedEmail?.subject || ""}`;
@@ -528,6 +533,6 @@ export async function sendMailToTelegram(
 
     if (userId) {
         const userMsgs = await getTgMessages(c, undefined, userId);
-        await buildAndSend(userId, userMsgs);
+        await buildAndSend(userId, userMsgs, true);
     }
 }
