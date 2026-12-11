@@ -174,6 +174,7 @@ const messages: LocaleMessages = {
     TgGetMailFailedMsg: "Failed to get mail:",
     TgParseMailFailedMsg: "Failed to parse mail:",
     TgViewMailBtnMsg: "View Mail",
+    TgCopyCodeBtnMsg: "Copy verification code",
     TgPrevBtnMsg: "Prev",
     TgNextBtnMsg: "Next",
     TgPleaseInputCredentialMsg: "Please enter credential",
