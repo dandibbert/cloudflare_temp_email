@@ -1,21 +1,11 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { Telegram } from 'telegraf';
-
-const telegramRecording = new AsyncLocalStorage<{ method: string; payload: unknown }[] | undefined>();
-const callApi = Telegram.prototype.callApi;
-// Keep the shared transport stable and record only the current request.
-Telegram.prototype.callApi = function (this: Telegram, ...args: Parameters<typeof callApi>) {
-    const calls = telegramRecording.getStore();
-    if (!calls) return callApi.apply(this, args);
-    calls.push({ method: args[0], payload: args[1] });
-    return Promise.resolve({ message_id: calls.length });
-} as typeof callApi;
+import { telegramRecording } from './telegram-transport';
+import { recordWebPush, recreatePushMailbox } from './web-push';
 
 // Direct DB insert — bypasses the email() handler.
 const seedMail = async (request: Request, env: Bindings) => {
-    const { address, source, raw, message_id, created_at, address_updated_at, address_created_at } = await request.json<{
+    const { address, source, raw, message_id, created_at, address_updated_at, address_created_at, address_expires_at } = await request.json<{
         address: string; source?: string; raw: string; message_id?: string;
-        created_at?: string; address_updated_at?: string; address_created_at?: string;
+        created_at?: string; address_updated_at?: string; address_created_at?: string; address_expires_at?: string;
     }>();
     if (!address || !raw) {
         return new Response("address and raw are required", { status: 400 });
@@ -33,6 +23,10 @@ const seedMail = async (request: Request, env: Bindings) => {
     if (address_created_at !== undefined) {
         await env.DB.prepare(`UPDATE address SET created_at = ? WHERE name = ?`)
             .bind(address_created_at, address).run();
+    }
+    if (address_expires_at !== undefined) {
+        await env.DB.prepare('UPDATE address SET expires_at = ? WHERE name = ?')
+            .bind(address_expires_at, address).run();
     }
     const msgId = message_id || `<e2e-${Date.now()}@test>`;
     const { success } = await env.DB.prepare(
@@ -77,6 +71,9 @@ const receiveMail = async (request: Request, env: Bindings, ctx: ExecutionContex
         setReject(reason: string) { state.rejected = reason; },
         forward: async (recipient: string) => {
             if (forwardFailure === 'external' && recipient === failedAddress) throw new Error('Injected external forward failure');
+            if (request.headers.has('x-test-recreate-push-mailbox')) {
+                await recreatePushMailbox(env.DB, to);
+            }
             state.forwardedTo.push(recipient);
             return { messageId: '' };
         },
@@ -96,6 +93,9 @@ const receiveMail = async (request: Request, env: Bindings, ctx: ExecutionContex
     const DB = forwardFailure && forwardFailure !== 'external' ? {
         prepare(sql: string) {
             const statement = env.DB.prepare(sql);
+            if (forwardFailure === 'delete' && sql.startsWith('DELETE FROM raw_mails ')) {
+                throw new Error('Injected original mail deletion failure');
+            }
             const write = forwardFailure.startsWith('write-') && sql.startsWith('INSERT INTO raw_mails ');
             const reject = forwardFailure === 'reject' && /^SELECT\s+id\s+FROM\s+address\s+WHERE\s+name\s*=\s*\?\s*$/i.test(sql);
             if (!write && !reject) return statement;
@@ -116,7 +116,7 @@ const receiveMail = async (request: Request, env: Bindings, ctx: ExecutionContex
     } as D1Database : env.DB;
     const telegramCalls: { method: string; payload: unknown }[] = [];
     const workerCalls: unknown[] = [];
-    await telegramRecording.run(record_telegram ? telegramCalls : undefined,
+    const receive = (context: ExecutionContext) => telegramRecording.run(record_telegram ? telegramCalls : undefined,
         () => emailHandler(mockMessage, {
             ...emailEnv, DB,
             ...(record_telegram ? { TELEGRAM_BOT_TOKEN: 'e2e-record-only-token' } : {}),
@@ -127,7 +127,8 @@ const receiveMail = async (request: Request, env: Bindings, ctx: ExecutionContex
             } : {}),
             ...(forward_address_list === undefined ? {} : { FORWARD_ADDRESS_LIST: forward_address_list }),
             ...(subdomain_forward_address_list === undefined ? {} : { SUBDOMAIN_FORWARD_ADDRESS_LIST: subdomain_forward_address_list }),
-        }, ctx));
+        }, context));
+    const pushes = request.headers.has('x-test-web-push') ? await recordWebPush(receive) : await receive(ctx);
 
     return Response.json({
         success: !state.rejected,
@@ -135,6 +136,7 @@ const receiveMail = async (request: Request, env: Bindings, ctx: ExecutionContex
         replyCount: state.replyCount,
         forwardedTo: state.forwardedTo,
         ...(record_telegram ? { telegramCalls } : {}),
+        ...(pushes ? { pushes } : {}),
         ...(record_another_worker ? { workerCalls } : {}),
         ...(state.rejected ? { rejected: state.rejected } : {})
     });

@@ -9,6 +9,7 @@ import { commonParseMail } from "../utils/mail_parser";
 import { check_if_junk_mail } from "./check_junk";
 import { remove_attachment_if_need } from "./check_attachment";
 import { extractEmailInfo } from "../mail_ai_processing/ai_extract";
+import { getWebPushAddressId, sendWebPush } from "./web_push";
 import { forwardEmail } from "./forward";
 import { deleteRawMail, storeRawMail } from "./storage";
 import { findBlockedContentKeyword } from "./content_block";
@@ -43,12 +44,13 @@ async function receiveEmail(
     }
 
     // Reject unknown recipients before reading and parsing the complete MIME message.
+    let dbAddressId: number | null = null;
     if (emailRuleSettings.blockReceiveUnknowAddressEmail) {
         try {
-            const addressId = await env.DB.prepare(
+            dbAddressId = await env.DB.prepare(
                 "SELECT id FROM address WHERE name = ?"
-            ).bind(toAddress).first("id");
-            if (!addressId) {
+            ).bind(toAddress).first<number>("id");
+            if (!dbAddressId) {
                 message.setReject("Unknown address");
                 console.log(JSON.stringify({ event: "mail_rejected", rule: "unknown_address", to: toAddress }));
                 return;
@@ -102,6 +104,8 @@ async function receiveEmail(
             return;
         }
     }
+
+    const pushAddressId = await getWebPushAddressId(env, toAddress, dbAddressId);
 
     // remove attachment if configured or size > 2MB
     try {
@@ -177,6 +181,11 @@ async function receiveEmail(
 
     const shouldDeleteMail = deleteAfterForward;
     if (shouldDeleteMail && storedMailId) await deleteRawMail(env, storedMailId, toAddress);
+
+    if (!shouldDeleteMail && storedMailId && pushAddressId) {
+        ctx.waitUntil(sendWebPush(env, pushAddressId, storedMailId, parsedEmailContext.parsedEmail, aiExtractResult)
+            .catch(() => console.error("Web Push delivery failed")));
+    }
 }
 
 async function email(message: ForwardableEmailMessage, env: Bindings, ctx: ExecutionContext): Promise<void> {

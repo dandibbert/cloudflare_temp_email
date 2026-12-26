@@ -203,6 +203,11 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "components.MailProcessing": {
+    customSetupRequired: { zh: "请先在邮箱设置中保存自定义模型和 API Key。", en: "Save a custom model and API key in Mailbox Settings first." },
+    customProxyUnavailable: { zh: "此 API 地址无法使用服务端代理。要改用浏览器直连，请在「邮件 AI 助手」中取消勾选「使用服务端代理」并保存。", en: "The server-side proxy is unavailable for this API address. To connect directly, uncheck “Use server-side proxy” in Mail AI Assistant and save." },
+    customEmptyMail: { zh: "这封邮件没有可处理的内容。", en: "This email has no content to process." },
+    customMailTooLong: { zh: "邮件超过自定义模型 24,000 字符的输入限制。", en: "This email exceeds the custom model’s 24,000-character input limit." },
+    customRequestFailed: { zh: "无法使用自定义模型。请检查连接设置，并确认服务允许本站跨域访问。", en: "Could not use the custom model. Check the connection settings and whether the provider allows requests from this site." },
     summarize: { zh: '摘要', en: 'Summarize' },
     translate: { zh: '翻译', en: 'Translate' },
     summary: { zh: '邮件摘要', en: 'Email summary' },
@@ -507,6 +512,7 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "views.Index": {
+    missingMail: { zh: "当前邮箱中未找到这封邮件。请切换到收件邮箱，或检查邮件是否已删除。", en: "Message not found in this mailbox. Switch to the receiving mailbox or check whether the message was deleted." },
     "about": {
       "en": "About",
       "zh": "关于"
@@ -1211,6 +1217,32 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "views.index.AccountSettings": {
+    pushTitle: { zh: "新邮件通知", en: "New mail notifications" },
+    pushEnable: { zh: "开启", en: "Enable" },
+    cancel: { zh: "取消", en: "Cancel" },
+    pushConfirm: { zh: "开启后，此设备将接收 {address} 的新邮件通知。", en: "This device will receive new mail notifications for {address}." },
+    pushDisable: { zh: "关闭", en: "Disable" },
+    pushUnconfirmed: { zh: "订阅状态未确认，可关闭通知取消订阅。", en: "Subscription unconfirmed. Disable notifications to unsubscribe." },
+    pushInstall: { zh: "请先将网站添加到主屏幕，再从主屏幕打开并开启通知。", en: "Add this site to your Home Screen and open it there to enable notifications." },
+    pushUnsupported: { zh: "请使用 HTTPS 和支持推送的浏览器。", en: "Web Push requires HTTPS and a supported browser." },
+    pushPermission: { zh: "请在浏览器或系统设置中允许通知。", en: "Allow notifications in your browser or device settings." },
+    pushKeyChanged: { zh: "推送密钥已更换。请先关闭此浏览器中其他邮箱的通知，再重新开启。", en: "The push key changed. Turn off notifications for other mailboxes in this browser before enabling them again." },
+    pushError: { zh: "无法更新通知设置，请重试。", en: "Could not update notifications. Try again." },
+    pushRevokeFailed: { zh: "此设备仍可能收到通知，请重新登录邮箱后关闭通知。", en: "Notifications may still arrive on this device. Sign back in to turn them off." },
+    customAiModel: { zh: "自定义模型", en: "Custom model" },
+    customAiDescription: { zh: "使用自己的模型生成邮件摘要和翻译，需要模型地址和 API Key。", en: "Summarize and translate emails with your own model. Requires an API URL and key." },
+    customAiConfigure: { zh: "配置模型", en: "Configure model" },
+    customAiUseProxy: { zh: "使用服务端代理", en: "Use server-side proxy" },
+    customAiProxyHelp: { zh: "本站服务端只会向公网 HTTPS 模型地址转发邮件内容和 API Key，不会保存。", en: "The site server forwards the email content and API key only to a public HTTPS model endpoint, without saving them." },
+    customAiNotice: { zh: "浏览器会将选中的邮件直接发给该服务。请使用允许本站跨域访问的可信 HTTPS 接口及专用密钥。密钥仅保留在当前标签页会话中。", en: "The browser sends the selected email directly to this provider. Use a trusted HTTPS endpoint that allows requests from this site and a dedicated key. The key stays in this tab session." },
+    customAiProtocol: { zh: "接口协议", en: "Protocol" },
+    customAiModelName: { zh: "模型名称", en: "Model name" },
+    customAiSummaryPrompt: { zh: "摘要提示词（可选）", en: "Summary prompt (optional)" },
+    customAiInvalidUrl: { zh: "请输入不含凭据、查询参数或片段的 HTTPS API 地址。", en: "Enter an HTTPS API base URL without credentials, a query, or a fragment." },
+    customAiSave: { zh: "保存模型", en: "Save model" },
+    customAiClear: { zh: "移除模型", en: "Remove model" },
+    customAiSaved: { zh: "已保存在当前浏览器", en: "Saved in this browser" },
+    customAiCleared: { zh: "模型已移除", en: "Model removed" },
     "mailAiAssistant": {
       "en": "Mail AI Assistant",
       "zh": "邮件 AI 助手"
@@ -1362,7 +1394,28 @@ export const MESSAGE_REGISTRY = {
       "zh": "成功"
     }
   },
+  "components.MailTemplates": {
+    "title": { "en": "Templates", "zh": "邮件模板" },
+    "localOnly": { "en": "Templates save the subject, message and format only in this browser.", "zh": "仅在当前浏览器保存邮件主题、正文和格式。" },
+    "name": { "en": "Template name", "zh": "模板名称" },
+    "save": { "en": "Save template", "zh": "保存模板" },
+    "saved": { "en": "Template saved", "zh": "模板已保存" },
+    "overwrite": { "en": "Replace the saved template with this draft?", "zh": "用当前草稿覆盖同名模板？" },
+    "use": { "en": "Use", "zh": "使用" },
+    "replaceDraft": { "en": "Replace the draft’s subject, message and format?", "zh": "替换当前草稿的主题、正文和格式？" },
+    "delete": { "en": "Delete template", "zh": "删除模板" },
+    "confirmDelete": { "en": "Delete this template?", "zh": "删除这个模板？" },
+    "emptyDraft": { "en": "Enter a subject or message to save a template.", "zh": "填写主题或正文后即可保存为模板。" },
+    "storageError": { "en": "Could not access templates. Check your browser storage.", "zh": "无法读写模板，请检查浏览器存储空间。" },
+  },
   "views.index.SendMail": {
+    "retryBalance": {"en": "Retry loading credits", "zh": "重新获取额度"},
+    "loginForBalance": {"en": "Log in to claim credits", "zh": "登录获取额度"},
+    "bindForBalance": {"en": "Link this mailbox", "zh": "绑定当前邮箱"},
+    "bindTip": {"en": "Link this mailbox to claim send credits.", "zh": "绑定当前邮箱，可领取发件额度。"},
+    "claimTip": {"en": "Log in and link this mailbox to claim send credits.", "zh": "登录并绑定邮箱，可领取发件额度。"},
+    "pending": {"en": "Pending review", "zh": "待审核"},
+    "revokedTip": {"en": "The previous mailbox was deleted. You can request approval again, but default credits are not granted twice.", "zh": "原邮箱已删除，可重新申请人工审核，默认额度不会重复发放。"},
     "balanceUnavailable": {
       "en": "No send balance for this address",
       "zh": "当前地址暂无发信额度"
@@ -1972,8 +2025,8 @@ export const MESSAGE_REGISTRY = {
       "zh": "邮箱正则表达式"
     },
     "userEmailFormatTip": {
-      "en": "Use regex to transform email. Example: ^(.+)@old\\.com$ with $1@new.com",
-      "zh": "使用正则转换邮箱。示例: ^(.+)@old\\.com$ 配合 $1@new.com"
+      "en": "Use regex to transform email. Example: ^(.+){'@'}old\\.com$ with $1{'@'}new.com",
+      "zh": "使用正则转换邮箱。示例: ^(.+){'@'}old\\.com$ 配合 $1{'@'}new.com"
     },
     "userEmailReplace": {
       "en": "Replace Template",
@@ -2017,6 +2070,22 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "views.admin.SenderAccess": {
+    "reviewStatus": {
+      "en": "Review status",
+      "zh": "审核状态"
+    },
+    "pending": {
+      "en": "Pending",
+      "zh": "待审核"
+    },
+    "reviewed": {
+      "en": "Reviewed",
+      "zh": "已审核"
+    },
+    "revoked": {
+      "en": "Revoked",
+      "zh": "已失效"
+    },
     "action": {
       "en": "Action",
       "zh": "操作"
@@ -2493,10 +2562,14 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "views.admin.BatchCreate": {
+    "oneLetterLimit": {
+      "en": "For one-letter names on the same domain, request at most 26 mailboxes.",
+      "zh": "同一域名下，使用 1 位随机字母时最多可创建 26 个邮箱。"
+    },
     "randomNameTip": { "en": "Mailbox names are generated randomly.", "zh": "邮箱名称将随机生成。" },
     "batchCount": {
-      "en": "Batch count (1–100)",
-      "zh": "批量数量（1–100）"
+      "en": "Number to create (1–100)",
+      "zh": "创建数量（1-100）"
     },
     "createBatch": {
       "en": "Create batch",
@@ -2505,10 +2578,6 @@ export const MESSAGE_REGISTRY = {
     "batchValidation": {
       "en": "Choose a domain and an integer count from 1 to 100. Custom subdomains cannot be empty.",
       "zh": "请选择域名并输入 1–100 的整数数量，自定义子域名不能为空。"
-    },
-    "batchNameError": {
-      "en": "The configured address normalization cannot produce a valid random name.",
-      "zh": "配置的地址规范化规则无法生成有效的随机名称。"
     },
     "batchProgress": {
       "en": "Completed: {completed} / {requested}",
@@ -2536,6 +2605,38 @@ export const MESSAGE_REGISTRY = {
     },
   },
   "views.admin.CreateAccount": {
+    "customPrefix": {
+      "en": "Custom prefix",
+      "zh": "自定义前缀"
+    },
+    "customPrefixTip": {
+      "en": "Leave blank to use the site prefix. The prefix and name together follow the site’s character rules and can be up to 30 characters.",
+      "zh": "留空时使用站点前缀。自定义前缀与名称合计最多 30 位，字符须符合站点规则。"
+    },
+    "nameMode": {
+      "en": "Email address",
+      "zh": "邮箱地址"
+    },
+    "manualName": {
+      "en": "Manual name",
+      "zh": "手动填写"
+    },
+    "randomName": {
+      "en": "Random address",
+      "zh": "随机地址"
+    },
+    "randomNameUnavailable": {
+      "en": "Could not generate a valid random address. Try again or change the prefix or length.",
+      "zh": "本次未能生成有效的随机地址。请重试，或修改前缀或位数。"
+    },
+    "invalidCombinedName": {
+      "en": "The prefix and name together must follow the site’s character rules and fit within 30 characters.",
+      "zh": "自定义前缀和名称合计最多 30 位，字符须符合站点规则。"
+    },
+    "randomNameLength": {
+      "en": "Random address length (1–30)",
+      "zh": "生成邮箱地址的位数（1–30）："
+    },
     "expiresAt": {
       "en": "Expiration (Optional)",
       "zh": "过期时间（可选）"
@@ -2617,8 +2718,8 @@ export const MESSAGE_REGISTRY = {
       "zh": "请填写完整信息"
     },
     "generateName": {
-      "en": "Generate Fake Name",
-      "zh": "生成随机名字"
+      "en": "Generate random address",
+      "zh": "生成随机地址"
     },
     "linkWithAddressCredential": {
       "en": "Open to auto login email link",
@@ -2685,6 +2786,10 @@ export const MESSAGE_REGISTRY = {
     "verifyMailSender": {
       "en": "Verify Mail Sender",
       "zh": "验证邮件发送地址"
+    },
+    "fallbackEmailSenders": {
+      "en": "Fallback email senders",
+      "zh": "备用验证码发件人"
     }
   },
   "views.admin.RoleAddressConfig": {
@@ -2718,6 +2823,10 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "views.common.Appearance": {
+    "inboxShowTotal": {
+      "en": "Show total pages",
+      "zh": "显示总页数"
+    },
     "autoLoadRemoteImages": {
       "en": "Automatically load external images in mail body",
       "zh": "自动加载邮件正文中的外部图片"
@@ -2889,8 +2998,8 @@ export const MESSAGE_REGISTRY = {
       "zh": "转发地址不能为空"
     },
     "forward_placeholder": {
-      "en": "forward@example.com",
-      "zh": "forward@example.com"
+      "en": "forward{'@'}example.com",
+      "zh": "forward{'@'}example.com"
     },
     "forwarding_rule_warning": {
       "en": "Each rule will run independently. Forward address needs to be a verified address.",
@@ -3461,5 +3570,5 @@ export const getMessageSource = <N extends MessageNamespace>(
   key: MessageKey<N>,
   locale: 'en' | 'zh',
 ) => {
-  return MESSAGE_REGISTRY[namespace]?.[key]?.[locale]
+  return (MESSAGE_REGISTRY[namespace]?.[key] as Record<'en' | 'zh', string> | undefined)?.[locale]
 }

@@ -1,9 +1,18 @@
-<script setup>
+<script setup lang="ts">
 import { useScopedI18n } from '@/i18n/app'
 import { onMounted, ref } from 'vue'
 
 import { useGlobalState } from '../../store'
 import { api } from '../../api'
+import { getErrorMessage } from '../../utils'
+
+interface AutoReplyResponse {
+    source_prefix?: string
+    enabled?: boolean
+    name?: string
+    message?: string
+    subject?: string
+}
 
 const message = useMessage()
 const sourcePrefix = ref("")
@@ -11,6 +20,7 @@ const enableAutoReply = ref(false)
 const autoReplyMessage = ref("")
 const subject = ref("")
 const name = ref("")
+const initialLoading = ref(true)
 
 const { settings } = useGlobalState()
 
@@ -19,14 +29,16 @@ const { t } = useScopedI18n('views.index.AutoReply')
 
 const fetchData = async () => {
     try {
-        const res = await api.fetch("/api/auto_reply")
+        const res = await api.fetch<AutoReplyResponse>("/api/auto_reply")
         sourcePrefix.value = res.source_prefix || ""
         enableAutoReply.value = res.enabled || false
         name.value = res.name || ""
         autoReplyMessage.value = res.message || ""
         subject.value = res.subject || ""
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
+    } finally {
+        initialLoading.value = false
     }
 }
 
@@ -46,7 +58,7 @@ const saveData = async () => {
         })
         message.success(t("success"))
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
     }
 }
 
@@ -57,7 +69,9 @@ onMounted(async () => {
 
 <template>
     <div class="center">
-        <n-card :bordered="false" embedded v-if="settings.address" :title='t("settings")'>
+        <n-card :bordered="false" embedded v-if="settings.address" :title='t("settings")' style="width: 100%;">
+            <n-skeleton v-if="initialLoading" text :repeat="5" />
+            <template v-else>
             <div class="right">
                 <n-button type="primary" @click="saveData">{{ t('save') }}</n-button>
             </div>
@@ -79,6 +93,7 @@ onMounted(async () => {
                     <n-input :disabled="!enableAutoReply" type="textarea" v-model:value="autoReplyMessage" />
                 </n-form-item>
             </div>
+            </template>
         </n-card>
     </div>
 </template>
@@ -89,7 +104,7 @@ onMounted(async () => {
 }
 
 .n-button {
-    text-align: left;
+    text-align: start;
 }
 
 .center {
@@ -100,13 +115,13 @@ onMounted(async () => {
 }
 
 .left {
-    text-align: left;
+    text-align: start;
     place-items: left;
     justify-content: left;
 }
 
 .right {
-    text-align: right;
+    text-align: end;
     place-items: right;
     justify-content: right;
 }

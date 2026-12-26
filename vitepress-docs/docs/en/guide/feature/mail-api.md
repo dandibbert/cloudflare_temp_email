@@ -5,7 +5,8 @@
 Mailbox APIs accept legacy mailbox credentials and password sessions containing `type: "address_password_login"`, `address`, `address_id`, `iat`, and `exp`. The backend verifies signatures and mailbox identity, and requires password sessions to be unexpired, issued no later than the current time, and valid for no more than 30 days.
 
 - Mailbox APIs retain `Authorization: Bearer <jwt>` without a database migration.
-- `GET /api/settings` returns `address`, `send_balance`, `new_address_token`, and the boolean `enableMailProcessing`, which indicates whether the mailbox can use the site's AI service. A valid password-session JWT with less than seven days remaining receives a new 30-day token; otherwise `new_address_token` is `null`. Legacy credentials do not renew, and expired sessions must log in again.
+- `GET /api/settings` returns `address`, `new_address_token`, and the boolean `enableMailProcessing`, which indicates whether the mailbox can use the site's AI service. A valid password-session JWT with less than seven days remaining receives a new 30-day token; otherwise `new_address_token` is `null`. Legacy credentials do not renew, and expired sessions must log in again.
+- `GET /api/send_balance` returns `address`, `send_balance`. Optional fields (`send_access_status`, `can_claim_send_balance`).
 - Clients must replace their current token only when `new_address_token` is non-null; when it is `null`, keep using the current token.
 
 The web client updates only the active JWT from one successful settings response. The local cache retains token strings and its existing append and bind behavior, without replacing or deduplicating historical tokens. Switching to an expired cached session requires logging in again. JWT decoding is only for mailbox, login-method, and token-expiry display; authorization remains on the backend.
@@ -21,12 +22,14 @@ Telegram retains its separate permanent internal binding tokens. Expiry is ignor
 This is a `python` example using the `requests` library to view emails.
 
 ```python
+import requests
+
 limit = 10
 offset = 0
 res = requests.get(
     f"https://<your-worker-address>/api/mails?limit={limit}&offset={offset}",
     headers={
-        "Authorization": f"Bearer {your-JWT-password}",
+        "Authorization": "Bearer <your-address-JWT>",
         # "x-custom-auth": "<your-website-password>", # If private site password is enabled
         "Content-Type": "application/json"
     }
@@ -35,12 +38,16 @@ res = requests.get(
 
 **Note**: `/api/mails` returns raw RFC822 data by design (for example `source`/`raw`), and it does not guarantee parsed fields such as `subject`, `text`, or `html`. Parse the raw source on the client side (for example with `mail-parser-wasm` or `postal-mime`) if you need readable message content.
 
+For polling, request `GET /api/mails?limit=20&offset=0&pagination=simple`. The response contains `results` and a boolean `hasMore`. This mode skips the total count and returns at most `limit` messages. Omit `pagination` to keep the existing `count` response.
+
+[Pagination in the web inbox](./mailbox#appearance-and-reading-layout)
+
 ## Summarize or translate an email
 
 Send the mailbox JWT with either request below. Check `enableMailProcessing` in `GET /api/settings` for availability and `enableMailProcessingReadFromServer` for the source mode. By default send JSON `{ "subject": "...", "text": "..." }`; the Worker checks mail ownership without reading or parsing the original.
 
 - `POST /api/mails/:mail_id/summarize` returns `{ "text": "..." }`.
-- `POST /api/mails/:mail_id/translate` returns `{ "subject": "...", "text": "..." }`. Optionally pass `targetLanguage` (`zh`, `en`, `es`, `pt-BR`, `ja`, or `de`); otherwise it follows `x-lang`.
+- `POST /api/mails/:mail_id/translate` returns `{ "subject": "...", "text": "..." }`. Optionally pass `targetLanguage` (`zh`, `zh-Hant`, `en`, `es`, `pt-BR`, `ja`, `de`, `ar`, `fr`, `ru`, `it`); otherwise it follows `x-lang`.
 
 For HTML translation in client mode, send `html` instead of `text`. When server reading is enabled, send `{}` for summaries or `{ "format": "html" }` for translation (use `"text"` to translate only the plain-text part). The Worker reads the stored email and ignores client-supplied subject and body. Read the returned `html` or `text` field: an HTML request falls back to `text` if the stored email has no HTML part. The browser applies its usual email safety filters without comparing the layout or links with the original. Select **Show original** to switch back.
 

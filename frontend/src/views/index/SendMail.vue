@@ -1,27 +1,65 @@
-<script setup>
+<script setup lang="ts">
 import '@wangeditor/editor/dist/css/style.css'
+import type { IDomEditor } from '@wangeditor/editor'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { useScopedI18n } from '@/i18n/app'
-import { computed, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { SendRound } from '@vicons/material'
+import UserBar from '../user/UserBar.vue'
 import AdminContact from '../common/AdminContact.vue'
+import MailTemplates from '../../components/MailTemplates.vue'
 import ShadowHtmlComponent from '../../components/ShadowHtmlComponent.vue'
 
 import { useGlobalState } from '../../store'
+import { decodeAddressToken } from '../../utils/local-address-cache'
 import { api } from '../../api'
+import { getErrorMessage } from '../../utils'
 import { blockRemoteContent } from '../../utils/remote-content-policy'
 import { sanitizeHtml } from '../../utils/sanitize-html'
 
+interface SendBalanceResponse {
+    send_balance: number
+    send_access_status?: string
+    can_claim_send_balance?: boolean
+}
+
 const message = useMessage()
 const isPreview = ref(false)
-const editorRef = shallowRef()
+const editorRef = shallowRef<IDomEditor | undefined>()
 const sending = ref(false)
 
 
 const {
-    settings, sendMailModel, indexTab, userSettings,
+    settings, sendMailModel, indexTab, userSettings, userJwt, jwt,
     autoLoadRemoteImages, isDark,
 } = useGlobalState()
+
+const balance = ref<SendBalanceResponse | null>(null)
+const balanceError = ref("")
+const loadSendBalance = async () => {
+    balanceError.value = ""
+    const token = jwt.value
+    if (!token) return
+    try {
+        const result = await api.fetch<SendBalanceResponse>('/api/send_balance')
+        if (jwt.value === token) balance.value = result
+    } catch (error) {
+        if (jwt.value !== token) return
+        balance.value = null
+        balanceError.value = getErrorMessage(error)
+    }
+}
+
+watch(jwt, () => {
+    balance.value = null
+    loadSendBalance()
+})
+
+const templateMailboxId = computed(() => {
+    const mailbox = decodeAddressToken(jwt.value)
+    const id = Number(mailbox?.address_id)
+    return mailbox?.address === settings.value.address && Number.isSafeInteger(id) && id > 0 ? id : null
+})
 
 const { t } = useScopedI18n('views.index.SendMail')
 
@@ -38,14 +76,14 @@ const previewContent = computed(() => {
         : blockRemoteContent(content).html
 })
 
-const normalizeSendMailText = (content) => {
+const normalizeSendMailText = (content: string): string => {
     return content
         .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
 }
 
-const hasSendMailContent = (content, contentType) => {
+const hasSendMailContent = (content: string, contentType: string): boolean => {
     if (typeof content !== 'string' || !content) {
         return false
     }
@@ -116,9 +154,22 @@ const send = async () => {
         message.success(t("successSend"));
         indexTab.value = 'sendbox'
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
     } finally {
         sending.value = false
+    }
+}
+
+const showLogin = ref(false)
+const canClaim = computed(() => !!balance.value?.can_claim_send_balance)
+const canBind = computed(() => !!userJwt.value && !!userSettings.value.user_id)
+
+const bindForBalance = async () => {
+    try {
+        await api.bindUserAddress()
+        await loadSendBalance()
+    } catch (error) {
+        message.error(getErrorMessage(error))
     }
 }
 
@@ -131,9 +182,9 @@ const requestAccess = async () => {
             }
         )
         message.success(t("requestSuccess"))
-        await api.getSettings();
+        await loadSendBalance();
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
     }
 }
 
@@ -159,14 +210,14 @@ onBeforeUnmount(() => {
     editor.destroy()
 })
 
-const handleCreated = (editor) => {
+const handleCreated = (editor: IDomEditor) => {
     editorRef.value = editor;
 }
 
 onMounted(async () => {
     // make sure user_id is fetched
     if (!userSettings.value.user_id) await api.getUserSettings(message);
-    await api.getSettings();
+    await loadSendBalance();
 })
 </script>
 
@@ -177,22 +228,46 @@ onMounted(async () => {
                 <div class="composer-title">
                     <h2>{{ t('composeMail') }}</h2>
                     <n-text depth="3">{{ settings.address }}</n-text>
+                    <MailTemplates v-if="templateMailboxId" :key="templateMailboxId" :scope="`mailbox:${templateMailboxId}`"
+                        :address="settings.address" v-model="sendMailModel" :disabled="sending"
+                        :delete-only="!((balance?.send_balance ?? 0) > 0)" @applied="isPreview = false" />
                 </div>
             </template>
             <template #header-extra>
-                <n-tag v-if="settings.send_balance > 0" type="success" round :bordered="false">
-                    {{ t('send_balance') }} · {{ settings.send_balance }}
+                <n-tag v-if="(balance?.send_balance ?? 0) > 0" type="success" round :bordered="false">
+                    {{ t('send_balance') }} · {{ balance?.send_balance }}
                 </n-tag>
             </template>
 
-            <div v-if="!settings.send_balance || settings.send_balance <= 0">
+            <n-flex v-if="balanceError" align="center">
+                <n-text type="error" role="alert">{{ balanceError }}</n-text>
+                <n-button size="small" @click="loadSendBalance">{{ t('retryBalance') }}</n-button>
+            </n-flex>
+            <n-spin v-else-if="!balance" size="small" />
+            <div v-else-if="!balance.send_balance || balance.send_balance <= 0">
                 <div class="access-state">
                     <div class="access-copy">
                         <h3>{{ t('balanceUnavailable') }}</h3>
-                        <p>{{ t('requestAccessTip', { address: settings.address }) }}</p>
+                        <p v-if="canClaim">{{ t(canBind ? 'bindTip' : 'claimTip') }}</p>
+                        <p v-else-if="balance.send_access_status === 'pending'">{{ t('requestSuccess') }}</p>
+                        <p v-else-if="balance.send_access_status === 'revoked'">{{ t('revokedTip') }}</p>
+                        <p v-else>{{ t('requestAccessTip', { address: settings.address }) }}</p>
                     </div>
-                    <n-button type="primary" @click="requestAccess">{{ t('requestAccess') }}</n-button>
+                    <n-flex>
+                        <n-button v-if="canClaim && !canBind" type="primary" @click="showLogin = true">
+                            {{ t('loginForBalance') }}
+                        </n-button>
+                        <n-button v-else-if="canClaim" type="primary" @click="bindForBalance">
+                            {{ t('bindForBalance') }}
+                        </n-button>
+                        <n-button type="primary" :secondary="canClaim"
+                            :disabled="balance.send_access_status === 'pending'"
+                            @click="requestAccess">
+                            {{ balance.send_access_status === 'pending' ? t('pending') : t('requestAccess') }}
+                        </n-button>
+                    </n-flex>
                 </div>
+                <n-modal v-model:show="showLogin"><UserBar style="width: min(440px, 94vw)" /></n-modal>
                 <div class="admin-contact"><AdminContact /></div>
             </div>
 
@@ -279,7 +354,7 @@ onMounted(async () => {
 .composer-page {
     width: 100%;
     padding: 14px 0 24px;
-    text-align: left;
+    text-align: start;
 }
 
 .composer-card {
@@ -388,11 +463,11 @@ onMounted(async () => {
 .compose-textarea :deep(.n-input__textarea-el),
 .compose-textarea :deep(.n-input__placeholder) {
     line-height: 1.7;
-    text-align: left;
+    text-align: start;
 }
 
 .composer-form :deep(.n-input__input-el) {
-    text-align: left;
+    text-align: start;
 }
 
 .composer-actions {
@@ -431,7 +506,7 @@ onMounted(async () => {
     }
 
     .composer-card :deep(.n-card-header__extra) {
-        margin-left: auto;
+        margin-inline-start: auto;
     }
 
     .editor-panel-header {
@@ -451,8 +526,8 @@ onMounted(async () => {
 
     .format-options :deep(.n-radio-button) {
         min-width: 0;
-        padding-right: 8px;
-        padding-left: 8px;
+        padding-inline-end: 8px;
+        padding-inline-start: 8px;
     }
 
     .rich-editor :deep(.w-e-toolbar) {

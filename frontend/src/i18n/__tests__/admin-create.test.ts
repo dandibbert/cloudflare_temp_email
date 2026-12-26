@@ -4,12 +4,13 @@ import { MESSAGE_REGISTRY } from '../message-registry'
 import { I18N_MESSAGES } from '../messages'
 
 const keys = [
-  ...['creationMode', 'singleMode', 'batchMode', 'domain'].map(key => `views.admin.CreateAccount.${key}`),
+  ...['creationMode', 'singleMode', 'batchMode', 'domain', 'customPrefix', 'customPrefixTip',
+    'nameMode', 'manualName', 'randomName', 'randomNameLength', 'generateName', 'randomNameUnavailable', 'invalidCombinedName'].map(key => `views.admin.CreateAccount.${key}`),
   ...Object.keys(MESSAGE_REGISTRY['views.admin.BatchCreate']).map(key => `views.admin.BatchCreate.${key}`),
   ...Object.keys(MESSAGE_REGISTRY['views.admin.BatchExportModal']).map(key => `views.admin.BatchExportModal.${key}`),
 ]
 
-describe.each(Object.keys(I18N_MESSAGES))('admin creation translations (%s)', locale => {
+describe.each(Object.keys(I18N_MESSAGES) as Array<keyof typeof I18N_MESSAGES>)('admin creation translations (%s)', locale => {
   it('renders all creation and export messages without falling back', () => {
     const i18n = createI18n({ legacy: false, locale, fallbackLocale: false, messages: I18N_MESSAGES })
     for (const key of keys) {

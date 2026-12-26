@@ -5,6 +5,7 @@ import {
   deleteAddress,
   getAddressSender,
   hashPassword,
+  requestSendAccess,
 } from '../../fixtures/test-helpers';
 
 const ADMIN_HEADERS = { 'x-admin-auth': 'e2e-admin-pass' };
@@ -334,7 +335,7 @@ test.describe('Sending-credit redemption', () => {
       expect(response.ok()).toBe(true);
       expect(await response.json()).toMatchObject({ amount: 7, balance: 17 });
       for (let index = 0; index < 2; index++) {
-        const settings = await request.get(`${WORKER_URL}/api/settings`, {
+        const settings = await request.get(`${WORKER_URL}/api/send_balance`, {
           headers: { Authorization: `Bearer ${address.jwt}` },
         });
         expect(settings.ok()).toBe(true);
@@ -346,11 +347,80 @@ test.describe('Sending-credit redemption', () => {
     }
   });
 
+  test('a recreated mailbox can spend the redeemed credits without a new default grant', async ({ request }) => {
+    const original = await createTestAddress(request, 'rcrebuilt');
+    const { address } = original;
+    const code = await createCode(request, 'send_balance', '7');
+    let jwt = original.jwt;
+    try {
+      const balance = async () => {
+        const res = await request.get(`${WORKER_URL}/api/send_balance`, { headers: { Authorization: `Bearer ${jwt}` } });
+        expect(res.ok()).toBe(true);
+        return (await res.json()).send_balance;
+      };
+      expect(await balance()).toBe(10);
+      const sender = await getAddressSender(request, address);
+      await deleteAddress(request, jwt);
+      jwt = '';
+      const [name, domain] = address.split('@');
+      const recreated = await request.post(`${WORKER_URL}/admin/new_address`, {
+        headers: ADMIN_HEADERS, data: { name, domain, enablePrefix: false },
+      });
+      expect(recreated.ok()).toBe(true);
+      jwt = (await recreated.json()).jwt;
+      expect(await balance()).toBe(0);
+      const redeem = () => request.post(`${WORKER_URL}/redeem_api/redeem`, { data: { code, address } });
+      const result = await redeem();
+      expect(result.ok()).toBe(true);
+      expect(await result.json()).toMatchObject({ amount: 7, balance: 7 });
+      expect(await balance()).toBe(7);
+      expect((await redeem()).ok()).toBe(false);
+      expect(sender.review_status).toBe('reviewed');
+      const current = await getAddressSender(request, address);
+      expect(current).toMatchObject({ id: sender.id, enabled: 1, balance: 7, review_status: 'reviewed' });
+      const sent = await request.post(`${WORKER_URL}/api/send_mail`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+        data: { to_mail: 'recipient@test.example.com', subject: 'Redeemed balance', content: 'test' },
+      });
+      expect(sent.ok()).toBe(true);
+      expect(await balance()).toBe(6);
+    } finally {
+      await deleteCode(request, 'send_balance', code);
+      if (jwt) await deleteAddress(request, jwt);
+    }
+  });
+
+  test('redeeming after reapplying activates only the redeemed credits', async ({ request }) => {
+    const original = await createTestAddress(request, 'rcreapply');
+    const { address } = original;
+    const code = await createCode(request, 'send_balance', '7');
+    let jwt = original.jwt;
+    try {
+      await requestSendAccess(request, jwt);
+      await deleteAddress(request, jwt);
+      jwt = '';
+      const [name, domain] = address.split('@');
+      const recreated = await request.post(`${WORKER_URL}/admin/new_address`, {
+        data: { name, domain, enablePrefix: false },
+      });
+      expect(recreated.ok()).toBe(true);
+      jwt = (await recreated.json()).jwt;
+      await requestSendAccess(request, jwt);
+      expect(await getAddressSender(request, address)).toMatchObject({ balance: 0, review_status: 'pending' });
+      const result = await request.post(`${WORKER_URL}/redeem_api/redeem`, { data: { code, address } });
+      expect(result.ok()).toBe(true);
+      expect(await getAddressSender(request, address)).toMatchObject({ enabled: 1, balance: 7, review_status: 'reviewed' });
+    } finally {
+      await deleteCode(request, 'send_balance', code);
+      if (jwt) await deleteAddress(request, jwt);
+    }
+  });
+
   test('coalesces NULL balance, preserves disabled state, records result, and consumes once', async ({ request }) => {
     const address = await createTestAddress(request, 'rcnull');
     const code = await createCode(request, 'send_balance', '7');
     try {
-      const settingsResponse = await request.get(`${WORKER_URL}/api/settings`, {
+      const settingsResponse = await request.get(`${WORKER_URL}/api/send_balance`, {
         headers: { Authorization: `Bearer ${address.jwt}` },
       });
       expect(settingsResponse.ok()).toBe(true);
@@ -423,7 +493,7 @@ test.describe('Sending-credit redemption', () => {
     const address = await createTestAddress(request, 'rcrace');
     const code = await createCode(request, 'send_balance', '5');
     try {
-      await request.get(`${WORKER_URL}/api/settings`, {
+      await request.get(`${WORKER_URL}/api/send_balance`, {
         headers: { Authorization: `Bearer ${address.jwt}` },
       });
       const before = await getAddressSender(request, address.address);

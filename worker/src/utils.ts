@@ -1,6 +1,7 @@
 import { Context } from "hono";
 import { UserSettings, RoleAddressConfig } from "./models";
 import { CONSTANTS } from "./constants";
+import { timingSafeEqualStrings } from "./utils/crypto";
 
 export const getJsonObjectValue = <T = any>(
     value: string | any
@@ -105,18 +106,17 @@ export const getIntValue = (
     defaultValue: number = 0
 ): number => {
     if (typeof value === "number") {
-        return value;
+        return Number.isFinite(value) ? Math.trunc(value) : defaultValue;
     }
-    if (typeof value === "string") {
-        try {
-            return parseInt(value);
-        } catch (e) {
-            console.error(`Failed to parse int value: ${value}`);
-        }
-    }
-    return defaultValue;
-}
+    if (typeof value !== "string" || value.trim() === "") return defaultValue;
 
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return defaultValue;
+
+    // Validate the whole string, then keep the legacy integer interpretation.
+    const integer = parseInt(value);
+    return Number.isFinite(integer) ? integer : Math.trunc(parsed);
+};
 export const getStringArray = (
     value: string | string[] | undefined | null
 ): string[] => {
@@ -328,9 +328,8 @@ export const getAdminPasswords = (c: Context<HonoCustomType>): string[] => {
 
 export const checkIsAdmin = (c: Context<HonoCustomType>): boolean => {
     const adminPasswords = getAdminPasswords(c);
-    if (!adminPasswords.length) return false;
     const adminAuth = c.req.raw.headers.get("x-admin-auth");
-    return !!adminAuth && adminPasswords.includes(adminAuth);
+    return !!adminAuth && adminPasswords.some(p => typeof p === "string" && timingSafeEqualStrings(p, adminAuth));
 }
 
 export const getEnvStringList = (value: string | string[] | undefined): string[] => {

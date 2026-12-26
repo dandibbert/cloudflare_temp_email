@@ -83,3 +83,35 @@ test("does not resend successful or ambiguous deliveries, or expose the request 
     return true;
   });
 });
+
+test("failed global recipient does not suppress other recipients or the bound-mailbox copy button", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { stripTypeScriptTypes } = await import("node:module");
+  const source = readFileSync(new URL("../../../worker/src/telegram_api/telegram.ts", import.meta.url), "utf8");
+  const body = stripTypeScriptTypes(source.slice(source.indexOf("export async function sendMailToTelegram(")))
+    .replace("export async function", "async function");
+  const calls = [];
+  const constants = { TG_KV_PREFIX: "bound", TG_KV_SETTINGS_KEY: "settings" };
+  const settings = { enableGlobalMailPush: true, globalMailPushList: ["-101", "-102"], miniAppUrl: "https://example.com" };
+  const msgs = { TgViewMailBtnMsg: "Read", TgCopyCodeBtnMsg: "Copy" };
+  const bot = {
+    telegram: {
+      async sendMessage(id, mail, extra) {
+        calls.push({ id, extra });
+        if (id === "-101") throw new Error("chat not found");
+      }
+    }
+  };
+  const run = new Function("CONSTANTS", "newTelegramBot", "parseMail", "Markup", "supportsTelegramWebAppButton",
+    "isTelegramButtonTypeInvalidError", "makeTelegramCopyCodeButton", "sendTelegramWithCopyCode", "getBooleanValue",
+    "sendTelegramAttachments", "i18n", "getTgMessages", "console", body + "\nreturn sendMailToTelegram;")(
+    constants, () => bot, async () => ({ mail: "Example" }),
+    { button: { webApp: (text, url) => ({ text, web_app: { url } }) }, inlineKeyboard: buttons => ({ reply_markup: { inline_keyboard: [buttons] } }) },
+    supportsTelegramWebAppButton, isTelegramButtonTypeInvalidError, makeTelegramCopyCodeButton, sendTelegramWithCopyCode,
+    () => false, async () => {}, { getMessages: () => msgs }, async () => msgs, { error() {}, warn() {} });
+  await run({ env: { TELEGRAM_BOT_TOKEN: "mock", KV: { get: async key => key === "settings" ? settings : "123" } } },
+    "test@example.com", { parsedEmail: { attachments: [] } }, 11, { type: "auth_code", result: "001234" });
+  assert.deepEqual(calls.map(call => call.id), ["-101", "-102", "123"]);
+  assert.equal(calls[1].extra, undefined);
+  assert.deepEqual(calls[2].extra.reply_markup.inline_keyboard[0].at(-1), { text: "Copy", copy_text: { text: "001234" } });
+});
