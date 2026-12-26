@@ -1,6 +1,21 @@
 import { parse_message_wrapper } from 'mail-parser-wasm-worker';
 import worker from '../../fixtures/worker';
 
+// This fixture alone maps a reserved example hostname to the local test webhook.
+// The production SSRF validator remains active for saving and delivering the URL.
+const realFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = (input, init) => {
+  if (typeof input === 'string') {
+    const url = new URL(input);
+    if (url.protocol === 'http:' && url.hostname === 'wasm-webhook.example' &&
+        url.port && ['/user', '/admin'].includes(url.pathname)) {
+      url.hostname = '127.0.0.1';
+      return realFetch(url.href, init);
+    }
+  }
+  return realFetch(input, init);
+};
+
 export default {
   ...worker,
   async fetch(request: Request, env: Bindings, ctx: ExecutionContext) {
