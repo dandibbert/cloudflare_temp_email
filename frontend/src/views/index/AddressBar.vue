@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useScopedI18n } from '@/i18n/app'
 import { useRouter } from 'vue-router'
@@ -99,7 +99,7 @@ onMounted(async () => {
 
 .center {
     display: flex;
-    text-align: left;
+    text-align: start;
     place-items: center;
     justify-content: center;
     margin: 20px;

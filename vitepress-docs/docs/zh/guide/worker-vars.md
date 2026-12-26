@@ -20,7 +20,12 @@
 | `ENABLE_USER_CREATE_EMAIL` | 文本/JSON   | 否       | 是否允许用户创建邮箱                       | `false`         | `true` |
 | `ENABLE_USER_DELETE_EMAIL` | 文本/JSON   | 否       | 是否允许用户删除邮件                       | `false`         | `true` |
 | `ENABLE_MAIL_READ_STATUS`  | 文本/JSON   | 否       | 启用邮件已读/未读状态。启用前需要升级数据库 Schema | `false` | `true` |
+| `ENABLE_WEB_PUSH` | Text/JSON | 否 | [新邮件通知](./feature/mailbox#web-push) · D1 `v0.0.13` | `false` | `true` |
+| `VAPID_PUBLIC_KEY` | Text | 否 | Web Push · 公钥 | — | Base64url |
+| `VAPID_PRIVATE_KEY` | Secret | 否 | Web Push · 私钥 | — | Base64url |
+| `VAPID_SUBJECT` | Text | 否 | Web Push · 联系地址 | — | `mailto:admin@example.com` |
 | `ENABLE_MAIL_PROCESSING`   | 文本/JSON   | 否       | 启用[站点 AI 服务](./feature/ai-extract#mail-processing)提供的按需摘要和翻译，不影响自动提取 | `false` | `true` |
+| `ENABLE_CUSTOM_MAIL_PROCESSING` | 文本/JSON | 否 | 允许所有邮箱在[浏览器中配置模型](./feature/ai-extract#custom-mail-models) | `false` | `true` |
 | `ENABLE_MAIL_PROCESSING_READ_FROM_SERVER` | 文本/JSON | 否 | 摘要和翻译时由 Worker 读取并解析原信，不使用浏览器上传的内容 | `false` | `true` |
 | `MAIL_PROCESSING_MAX_INPUT_LENGTH` | 文本/JSON | 否 | 两种模式共用的模型输入字符上限，最多 120,000；仍受模型自身限制 | `24000` | `36000` |
 | `MAIL_PROCESSING_PROVIDER` | 文本       | 功能开启时 | 按需摘要和翻译的站点模型服务 | 无 | `workers-ai` |
@@ -29,6 +34,12 @@
 | `MAIL_PROCESSING_API_KEY`  | Secret      | 外部 API 必填 | 所选服务的 API 密钥 | 无 | 设置为 Worker Secret |
 | `MAIL_PROCESSING_SUMMARY_PROMPT` | 文本 | 否 | 自定义摘要指令 | 内置指令 | `Highlight deadlines.` |
 | `MAIL_PROCESSING_TRANSLATION_PROMPT` | 文本 | 否 | 自定义翻译指令 | 内置指令 | `Preserve paragraph breaks.` |
+| `ENABLE_AI_SEND_REVIEW` | 文本/JSON   | 否       | [AI 发件审核](./feature/ai-extract#send-review) | `false` | `true` |
+| `AI_SEND_REVIEW_PROVIDER` | 文本 | 否 | 审核服务 | `workers-ai` | `openai-chat` |
+| `AI_SEND_REVIEW_MODEL` | 文本 | 外部 API 必填 | 审核模型 | `@cf/cloudflare/clef-flash` (Workers AI) | `@cf/cloudflare/clef` |
+| `AI_SEND_REVIEW_BASE_URL` | 文本        | 否       | 外部服务的 HTTPS API 前缀 | 对应服务的默认地址 | `https://api.openai.com/v1` |
+| `AI_SEND_REVIEW_API_KEY`  | Secret      | 外部 API 必填 | 所选服务的 API 密钥 | 无 | 设置为 Worker Secret |
+| `AI_SEND_REVIEW_PROMPT` | 文本 | 否 | 附加审核规则 | — | `Flag fake support notices.` |
 | `ENABLE_ADDRESS_EXPIRY`    | 文本/JSON   | 否       | 启用邮箱过期时间（`expiresAt`）、鉴权过期校验及定时清理。启用前需先升级数据库至 `v0.0.11`；关闭后暂停校验与清理，不会清除已保存的过期时间 | `false` | `true` |
 | `ENABLE_REDEEM_CODE`       | 文本/JSON   | 否       | 启用兑换码页面、用户兑换 API 和管理端兑换码功能 | `false` | `true` |
 | `REDEEM_CODE_URL`          | 文本        | 否       | 获取兑换码的外部平台链接                   | 空，不展示入口  | `https://example.com/redeem-codes` |
@@ -66,6 +77,7 @@
 | `DOMAIN_LABELS`                       | JSON      | 否       | 对于中文域名，可以使用 DOMAIN_LABELS 显示域名的中文展示名称                                                                       | `[]`，显示原域名 | `["中文.awsl.uk", "dreamhunter2333.xyz"]` |
 | `ENABLE_AUTO_REPLY`                   | 文本/JSON | 否       | 允许自动回复邮件。发件人过滤（`source_prefix`）支持三种模式：留空匹配所有发件人、填写前缀进行 `startsWith` 匹配、使用 `/regex/` 语法进行正则匹配（如 `/@example\.com$/`） | `false` | `true` |
 | `DEFAULT_SEND_BALANCE`                | 数字/文本 | 否       | 默认发送邮件余额；当值大于 `0` 时，用户打开前端设置页或首次发送邮件时会自动初始化该额度                                            | `0`             | `1`                                       |
+| `DISABLE_ANONYMOUS_DEFAULT_SEND_BALANCE` | 文本/JSON | 否 | 仅向已绑定注册账号的邮箱发放默认发件额度。 | `false` | `true` |
 | `ENABLE_ADDRESS_PASSWORD`             | 文本/JSON | 否       | 启用邮箱地址密码功能，启用后创建新地址时会自动生成密码，并支持密码登录和修改                                                      | `false`         | `true`                                    |
 | `ADDRESS_PASSWORD_LOGIN_ONLY`         | 文本/JSON | 否       | 仅在 `ENABLE_ADDRESS_PASSWORD=true` 时生效；登录页仅显示密码登录，各创建、登录及授权入口签发可续期的 30 天邮箱 JWT。旧凭据、登录链接和 API 访问仍兼容。见[邮箱会话](./feature/mail-api#邮箱密码登录-jwt-的鉴权与续期) | `false` | `true` |
 | `ENABLE_AGENT_EMAIL_INFO`             | 文本/JSON | 否       | 是否在前端“地址凭证与连接方式”弹窗中展示 AI Agent 接入信息（Address JWT、parsed-mail API、skill 链接）                             | `false`         | `true`                                    |
@@ -160,7 +172,7 @@
 
 | 变量名                                | 类型      | 是否必填 | 说明                                                                     | 默认值/未配置时 | 示例    |
 | ------------------------------------- | --------- | -------- | ------------------------------------------------------------------------ | --------------- | ------- |
-| `USER_DEFAULT_ROLE`                   | 文本      | 否       | 新用户默认角色，仅在启用邮件验证时有效                                   | 空，不分配角色  | `vip`   |
+| `USER_DEFAULT_ROLE` | 文本 | 否 | 新用户的默认角色，适用于启用邮件验证的注册，也适用于首次 OAuth2 登录。不要设置为 `ADMIN_USER_ROLE`。 | 空，不分配角色 | `vip` |
 | `ADMIN_USER_ROLE`                     | 文本      | 否       | 管理员角色配置；用户角色等于 `ADMIN_USER_ROLE` 时可访问管理后台          | 空，不授予角色管理权限 | `admin` |
 | `USER_ROLES`                          | JSON      | 否       | 自定义用户角色列表；`role` 是自定义名称，`vip` 和 `admin` 仅为示例       | `[]`            | 见下方  |
 | `DISABLE_ANONYMOUS_USER_CREATE_EMAIL` | 文本/JSON | 否       | 禁用匿名用户创建邮箱；开启后，用户只能在登录后创建邮箱地址               | `false`         | `true`  |
@@ -180,7 +192,7 @@
 
 | 变量名                     | 类型        | 是否必填 | 说明                                             | 默认值/未配置时 | 示例                  |
 | -------------------------- | ----------- | -------- | ------------------------------------------------ | --------------- | --------------------- |
-| `DEFAULT_LANG`             | 文本        | 否       | Worker 错误信息默认语言，支持 `zh`/`en`          | 通用接口回退 `en`；Telegram 回退 `zh` | `zh` |
+| `DEFAULT_LANG`             | 文本        | 否       | Worker 错误信息默认语言，支持 `zh`、`zh-Hant`、`en`、`es`、`pt-BR`、`ja`、`de`、`ar`、`fr`、`ru`、`it`          | 通用接口回退 `en`；Telegram 回退 `zh` | `zh` |
 | `TITLE`                    | 文本        | 否       | 自定义前端页面网站标题，支持 HTML                | 使用内置多语言标题 | `Custom Title`      |
 | `ANNOUNCEMENT`             | 文本        | 否       | 自定义前端页面公告，支持 HTML                    | 空，不显示      | `Custom Announcement` |
 | `ALWAYS_SHOW_ANNOUNCEMENT` | 文本/JSON   | 否       | 是否总是显示公告（即使无更改）                   | `false`         | `true`                |
@@ -197,6 +209,7 @@
 
 | 变量名              | 类型      | 是否必填 | 说明                                                                   | 默认值/未配置时 | 示例  |
 | ------------------- | --------- | -------- | ---------------------------------------------------------------------- | --------------- | ----- |
+| `TELEGRAM_WEBHOOK_SECRET` | 密钥 | 否 | 校验 Telegram Webhook 推送。旧部署可暂不配置。 [Telegram](./feature/telegram.md#webhook-authentication) | — | — |
 | `TG_MAX_ADDRESS`    | 数字      | 否       | Telegram Bot 最多绑定邮箱数量                                          | `5`             | `5`   |
 | `TG_BOT_INFO`       | 文本      | 否       | 预定义的 Bot 信息可以降低 webhook 延迟                                 | 空，运行时查询  | `{}`  |
 | `TG_ALLOW_USER_LANG`| 文本/JSON | 否       | 是否允许用户通过 `/lang` 命令切换语言                                 | `false`         | `true`|
@@ -230,7 +243,7 @@ Admin 或 `SUBDOMAIN_FORWARD_ADDRESS_LIST` 规则将转发目标设为 `DOMAINS`
 >
 > 域名、发件人和收件人条件需同时满足，空条件不限制。正则不区分大小写，匹配完整信封地址，而非 MIME 邮件头。例如 `{"domains":["example.com"],"forward":"admin@example.com","recipientPatterns":["^[^@]*admin[^@]*@"]}` 可将收件地址包含 `admin` 的邮件转发至站内管理员邮箱；原收件地址未注册时，需关闭“禁止接收未知地址邮件”。既有拒收、转发和删除行为不变，无需数据库迁移。
 >
-> 正则表达式最大长度 200 字符，防止 ReDoS 攻击
+> 转发正则最长 200 字符。仍应检查正则是否存在高开销回溯，长度限制本身无法防止 ReDoS。
 >
 > ```toml
 > SUBDOMAIN_FORWARD_ADDRESS_LIST = """

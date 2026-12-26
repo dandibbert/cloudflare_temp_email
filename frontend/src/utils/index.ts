@@ -1,4 +1,4 @@
-import { getPathWithLocale } from '../i18n/utils'
+import { getPathWithLocale, resolveSupportedLocale, FALLBACK_LOCALE } from '../i18n/utils'
 
 export const hashPassword = async (password: string) => {
     // user crypto to hash password
@@ -8,13 +8,7 @@ export const hashPassword = async (password: string) => {
 }
 
 export const getRouterPathWithLang = (path: string, lang: string) => {
-    const normalizedLang = lang === 'en'
-        || lang === 'es'
-        || lang === 'pt-BR'
-        || lang === 'ja'
-        || lang === 'de'
-        ? lang
-        : 'zh';
+    const normalizedLang = resolveSupportedLocale(lang) || FALLBACK_LOCALE;
 
     return getPathWithLocale(path, normalizedLang);
 }
@@ -81,4 +75,18 @@ export const isAddressExpiredAt = (
         : expiresAt;
     const ts = Date.parse(normalized);
     return Number.isFinite(ts) && ts <= nowMs;
+};
+
+export const getErrorMessage = (error: unknown, fallback = 'error'): string => {
+    if (error instanceof Error && error.message) return error.message;
+    if (
+        typeof error === 'object'
+        && error !== null
+        && 'message' in error
+        && typeof error.message === 'string'
+        && error.message
+    ) {
+        return error.message;
+    }
+    return fallback;
 };

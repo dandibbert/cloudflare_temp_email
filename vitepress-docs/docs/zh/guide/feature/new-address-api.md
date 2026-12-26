@@ -19,6 +19,8 @@
 这是一个 `python` 的例子，使用 `requests` 库发送邮件。
 
 ```python
+import requests
+
 res = requests.post(
     # 替换 xxxx.xxxx 为你的 worker 域名
     "https://xxxx.xxxx/admin/new_address",
@@ -28,7 +30,7 @@ res = requests.post(
         "name": "<邮箱名称>",
         "domain": "<邮箱域名>",
         # 可选：ISO 8601 时间字符串或毫秒时间戳；不传或传 null 表示永不过期
-        # "expiresAt": "2026-12-31T23:59:59Z",
+        # "expiresAt": "2030-12-31T23:59:59Z",  # Replace with a future date when using expiry.
     },
     headers={
         'x-admin-auth': "<你的网站admin密码>",
@@ -44,12 +46,12 @@ print(res.json())
 ### 可选过期时间（`expiresAt`）
 
 该功能受环境变量 `ENABLE_ADDRESS_EXPIRY` 控制（默认 `false` 关闭）：
-- **先迁移再开启**：现有部署必须先完成 `v0.0.11` 数据库迁移（`Admin -> 快速设置 -> 数据库 -> 升级数据库 Schema`、`POST /admin/db_migration` 或执行 `db/2026-11-18-address-expires-at.sql`），再将 `ENABLE_ADDRESS_EXPIRY` 设为 `true`。如果旧库没有版本记录，请直接调用迁移接口，不要重新初始化。
-- **关闭状态语义**：关闭时隐藏过期时间相关界面控件，暂停过期校验与过期清理（不会抹掉数据库中已保存的 `expires_at`），且 API 显式传入 `expiresAt` 时会明确返回错误（`403`），避免悄悄创建永久邮箱。
+- **先迁移再开启**：现有部署必须先完成 `v0.0.11` 数据库迁移（`Admin -> 快速设置 -> 数据库 -> 升级数据库 Schema`、`POST /admin/db_migration` 或执行 `db/2026-11-18-address-expires-at.sql`），再将 `ENABLE_ADDRESS_EXPIRY` 设为 `true`。已有数据库若没有版本记录，先核对实际表结构，补齐缺失的旧版 SQL 迁移，再运行 `POST /admin/db_migration`。 开启邮箱过期前，先完成当前 Worker 版本要求的数据库迁移。`db/2026-11-18-address-expires-at.sql` 仅是从 `v0.0.10` 添加过期字段的单独补丁，不会写入数据库版本。
+- **关闭时**：隐藏过期时间控件，暂停过期校验和清理，保留已存的 `expires_at`。关闭时，传入非 `null` 的 `expiresAt` 会触发此校验并返回 `403`。
 
 开启 `ENABLE_ADDRESS_EXPIRY = true` 后，`/api/new_address` 和 `/admin/new_address` 均支持可选参数 `expiresAt`：
 - 不传或传 `null`（默认）表示该邮箱永不过期。
-- `expiresAt`：传入将来的毫秒时间戳，或带时区的 ISO 8601 字符串（例如 `"2026-12-31T23:59:59Z"`）。也接受数据库格式 `YYYY-MM-DD HH:mm:ss`，按 UTC 解释。过期时间必须早于 `2100-01-01T00:00:00Z`。网页的时长预设会在提交时换算成这个字段。
+- `expiresAt`：传入未来的 Unix 毫秒时间戳，或带明确时区的 ISO 8601 扩展格式（例如 `"2030-12-31T23:59:59Z"`）。也接受数据库格式 `YYYY-MM-DD HH:mm:ss`，按 UTC 解释。过期时间必须早于 `2100-01-01T00:00:00Z`。网页会在提交时将所选时长换算为该字段。
 - 到期后，共享邮箱鉴权/登录及单地址用户操作将立即拒绝访问；在清理删除该地址前，收件流程仍沿用 `blockReceiveUnknowAddressEmail` 策略，清理之后再按原有未知地址规则处理。
 - 过期邮箱及关联数据的实际删除在 `wrangler.toml` 启用 `[triggers]` `crons`（`wrangler.toml.template` 默认注释了该项）后由 `expiredAddress` 定时分批执行，因此实际删除时间取决于 cron 周期与批处理清理进度。
 
@@ -59,6 +61,8 @@ print(res.json())
 `ENABLE_CREATE_ADDRESS_SUBDOMAIN_MATCH`（管理后台也可单独开关），那么创建地址 API 可以直接接收子域名：
 
 ```python
+import requests
+
 res = requests.post(
     "https://xxxx.xxxx/admin/new_address",
     json={
@@ -78,6 +82,8 @@ res = requests.post(
 - 这与 `RANDOM_SUBDOMAIN_DOMAINS` 不同：这里是**由调用方显式指定子域名**，不是系统自动生成随机子域名
 - 管理后台可以把该能力设置为“跟随环境变量 / 强制开启 / 强制关闭”；其中“跟随环境变量”会清空后台覆盖，恢复到未设置后按 env 回退
 
+环境变量 `ENABLE_CREATE_ADDRESS_SUBDOMAIN_MATCH` 显式为 `false` 时，即使后台强制启用，该功能也不生效。
+
 ## 批量创建随机用户名邮箱地址 API 示例
 
 ### 通过 admin API 批量新建邮箱地址
@@ -85,6 +91,7 @@ res = requests.post(
 这是一个 `python` 的例子，使用 `requests` 库发送邮件。
 
 ```python
+import os
 import requests
 import random
 import string
@@ -131,8 +138,11 @@ def fetch_email_data(name):
         return None
 
 
-def generate_and_save_emails(num_emails):
-    with ThreadPoolExecutor(max_workers=30) as executor, open('email.txt', 'a') as file:
+def generate_and_save_emails(num_emails, output_file):
+    def open_private(path, flags):
+        return os.open(path, flags, 0o600)
+
+    with ThreadPoolExecutor(max_workers=30) as executor, open(output_file, 'x', encoding='utf-8', opener=open_private) as file:
         futures = [executor.submit(fetch_email_data, generate_random_name()) for _ in range(num_emails)]
 
         for future in as_completed(futures):
@@ -141,7 +151,7 @@ def generate_and_save_emails(num_emails):
                 file.write(result)
 
 
-# 生成10个邮箱并追加到现有文件
-generate_and_save_emails(10)
+# Choose a new filename for each run. Existing files are left intact.
+generate_and_save_emails(10, 'email.txt')
 
 ```

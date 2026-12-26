@@ -47,6 +47,9 @@ export type LocaleMessages = {
     InvalidVerifyCodeMsg: string
     InvalidEmailOrPasswordMsg: string
     VerifyMailSenderNotSetMsg: string
+    VerifyMailSenderName: string
+    VerifyMailSubject: string
+    VerifyMailContent: string
     CodeAlreadySentMsg: string
     InvalidUserDefaultRoleMsg: string
     FailedUpdateUserDefaultRoleMsg: string
@@ -85,6 +88,8 @@ export type LocaleMessages = {
     NoBalanceMsg: string
     AddressBlockedMsg: string
     SubjectEmptyMsg: string
+    SendReviewBlockedMsg: string
+    SendReviewUnavailableMsg: string
     ContentEmptyMsg: string
     AlreadyRequestedMsg: string
     EnableResendOrSmtpMsg: string

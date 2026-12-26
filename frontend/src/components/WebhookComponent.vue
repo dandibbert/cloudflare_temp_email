@@ -71,14 +71,16 @@ const presets: WebhookPreset[] = [
         doc: 'https://github.com/Finb/Bark',
         settings: {
             enabled: true,
-            url: 'https://api.day.app/YOUR_KEY',
+            url: 'https://api.day.app/push',
             method: 'POST',
             headers: JSON.stringify({
                 'Content-Type': 'application/json',
             }, null, 2),
             body: JSON.stringify({
+                "device_key": "YOUR_KEY",
                 "title": "${subject}",
-                "body": "From: ${from}\nTo: ${to}\n\n${parsedText}",
+                "body": "From: ${from}\nTo: ${to}",
+                "url": "${url}",
                 "group": "email"
             }, null, 2),
         },
@@ -170,6 +172,7 @@ const handlePresetSelect = (key: number) => {
 
 const webhookSettings = ref<WebhookSettings>(new WebhookSettings())
 const enableWebhook = ref(false)
+const initialLoading = ref(true)
 const showTestModal = ref(false)
 const testMode = ref('random')
 const testMailId = ref<number | null>(null)
@@ -201,6 +204,8 @@ const fetchData = async () => {
         enableWebhook.value = true
     } catch (error) {
         message.error((error as Error).message || "error");
+    } finally {
+        initialLoading.value = false
     }
 }
 
@@ -277,7 +282,10 @@ onMounted(async () => {
 
 <template>
     <div class="center">
-        <n-card :bordered="false" embedded v-if="enableWebhook" style="max-width: 800px; overflow: auto;">
+        <n-card v-if="initialLoading" :bordered="false" embedded style="max-width: 800px; width: 100%;">
+            <n-skeleton text :repeat="5" />
+        </n-card>
+        <n-card :bordered="false" embedded v-else-if="enableWebhook" style="max-width: 800px; overflow: auto;">
             <n-flex justify="end">
                 <n-dropdown :options="presetDropdownOptions" @select="handlePresetSelect">
                     <n-button secondary>
@@ -371,7 +379,7 @@ onMounted(async () => {
 <style scoped>
 .center {
     display: flex;
-    text-align: left;
+    text-align: start;
     place-items: center;
     justify-content: center;
 }

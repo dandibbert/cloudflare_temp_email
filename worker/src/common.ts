@@ -1,4 +1,5 @@
 import { Context } from 'hono';
+import { prepareRevokeSender } from './mails_api/send_balance';
 import { createAddressToken } from './address_auth';
 import { WorkerMailerOptions } from 'worker-mailer';
 
@@ -8,6 +9,7 @@ import { CONSTANTS } from './constants';
 import { AdminWebhookSettings, ExtractResult, WebhookMail, WebhookSettings } from './models';
 import i18n from './i18n';
 import { formatWebhookBody, getWebhookAttachments } from './utils/webhook';
+import { validateOutboundUrl } from './utils/ssrf';
 import { compileFilter, type FilterValues } from './utils/filter';
 import { commonParseMail } from './utils/mail_parser';
 import { isAddressExpiryEnabled, normalizeAddressExpiresAt, shouldRejectExpiryInput } from './utils/address_expiry';
@@ -445,15 +447,7 @@ const deleteAddressChunk = async (
 ): Promise<void> => {
     const safeIds = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
     if (safeIds.length === 0) return;
-    const condition = `id IN (${safeIds.join(',')})`;
-    await c.env.DB.batch([
-        c.env.DB.prepare(`DELETE FROM raw_mails WHERE address IN (SELECT name FROM address WHERE ${condition})`),
-        c.env.DB.prepare(`DELETE FROM sendbox WHERE address IN (SELECT name FROM address WHERE ${condition})`),
-        c.env.DB.prepare(`DELETE FROM auto_reply_mails WHERE address IN (SELECT name FROM address WHERE ${condition})`),
-        c.env.DB.prepare(`DELETE FROM address_sender WHERE address IN (SELECT name FROM address WHERE ${condition})`),
-        c.env.DB.prepare(`DELETE FROM users_address WHERE address_id IN (SELECT id FROM address WHERE ${condition})`),
-        c.env.DB.prepare(`DELETE FROM address WHERE ${condition}`),
-    ]);
+    await batchDeleteAddressWithData(c, `id IN (${safeIds.join(',')})`);
 };
 
 const cleanupExpiredAddresses = async (
@@ -523,35 +517,19 @@ const cleanupExpiredAddresses = async (
 
 const batchDeleteAddressWithData = async (
     c: Context<HonoCustomType>,
-    addressQueryCondition: string,
+    condition: string,
+    params: (string | number)[] = [],
 ): Promise<boolean> => {
-    await c.env.DB.prepare(
-        `DELETE FROM raw_mails WHERE address IN ( ` +
-        `SELECT name FROM address WHERE ${addressQueryCondition})`
-    ).run();
-    await c.env.DB.prepare(
-        `DELETE FROM sendbox WHERE address IN ( ` +
-        `SELECT name FROM address WHERE ${addressQueryCondition})`
-    ).run();
-    await c.env.DB.prepare(
-        `DELETE FROM auto_reply_mails WHERE address IN ( ` +
-        `SELECT name FROM address WHERE ${addressQueryCondition})`
-    ).run();
-    await c.env.DB.prepare(
-        `DELETE FROM address_sender WHERE address IN ( ` +
-        `SELECT name FROM address WHERE ${addressQueryCondition})`
-    ).run();
-    await c.env.DB.prepare(
-        `DELETE FROM users_address WHERE address_id IN ( ` +
-        `SELECT id FROM address WHERE ${addressQueryCondition})`
-    ).run();
-    // delete address
-    await c.env.DB.prepare(`
-        DELETE FROM address WHERE ${addressQueryCondition}`
-    ).run();
-    return true;
+    const results = await c.env.DB.batch([
+        c.env.DB.prepare(`DELETE FROM raw_mails WHERE address IN (SELECT name FROM address WHERE ${condition})`).bind(...params),
+        c.env.DB.prepare(`DELETE FROM sendbox WHERE address IN (SELECT name FROM address WHERE ${condition})`).bind(...params),
+        c.env.DB.prepare(`DELETE FROM auto_reply_mails WHERE address IN (SELECT name FROM address WHERE ${condition})`).bind(...params),
+        await prepareRevokeSender(c, condition, params),
+        c.env.DB.prepare(`DELETE FROM users_address WHERE address_id IN (SELECT id FROM address WHERE ${condition})`).bind(...params),
+        c.env.DB.prepare(`DELETE FROM address WHERE ${condition}`).bind(...params),
+    ]);
+    return results.every(result => result.success);
 }
-
 
 export const deleteAddressWithData = async (
     c: Context<HonoCustomType>,
@@ -581,26 +559,8 @@ export const deleteAddressWithData = async (
     }
     // unbind telegram
     await unbindTelegramByAddress(c, address);
-    // delete address and related data
-    const { success: mailSuccess } = await c.env.DB.prepare(
-        `DELETE FROM raw_mails WHERE address = ? `
-    ).bind(address).run();
-    const { success: sendAccess } = await c.env.DB.prepare(
-        `DELETE FROM address_sender WHERE address = ? `
-    ).bind(address).run();
-    const { success: sendboxSuccess } = await c.env.DB.prepare(
-        `DELETE FROM sendbox WHERE address = ? `
-    ).bind(address).run();
-    const { success: addressSuccess } = await c.env.DB.prepare(
-        `DELETE FROM users_address WHERE address_id = ? `
-    ).bind(address_id).run();
-    const { success: autoReplySuccess } = await c.env.DB.prepare(
-        `DELETE FROM auto_reply_mails WHERE address = ? `
-    ).bind(address).run();
-    const { success } = await c.env.DB.prepare(
-        `DELETE FROM address WHERE name = ? `
-    ).bind(address).run();
-    if (!success || !mailSuccess || !sendboxSuccess || !addressSuccess || !sendAccess || !autoReplySuccess) {
+    const success = await batchDeleteAddressWithData(c, 'id = ? AND name = ?', [address_id, address]);
+    if (!success) {
         throw new Error(msgs.OperationFailedMsg)
     }
     return true;
@@ -673,10 +633,15 @@ export const handleMailListQuery = async (
     if (offset == null || offset == undefined || offset < 0) return c.text(msgs.InvalidOffsetMsg, 400);
     const orderClause = orderBy || 'id desc';
     const resultsQuery = `${query} order by ${orderClause} limit ? offset ?`;
+    const simplePagination = c.req.query("pagination") === "simple";
     const { results } = await c.env.DB.prepare(resultsQuery).bind(
-        ...params, limit, offset
+        ...params, simplePagination ? limit + 1 : limit, offset
     ).all();
-    const resolvedResults = await resolveRawEmailList(c.env.DB, results);
+    const page = simplePagination ? results.slice(0, limit) : results;
+    const resolvedResults = await resolveRawEmailList(c.env.DB, page);
+    if (simplePagination) {
+        return c.json({ results: resolvedResults, hasMore: results.length > limit });
+    }
     const count = offset == 0 ? await c.env.DB.prepare(
         countQuery
     ).bind(...params).first("count") : 0;
@@ -763,13 +728,36 @@ export function compileWebhookFilter(filter: unknown): (
 export async function sendWebhook(
     settings: WebhookSettings, formatMap: WebhookMail
 ): Promise<{ success: boolean, message?: string }> {
-    // send webhook
+    // SSRF guard: the URL is user-configured (per-address webhooks can be
+    // set by any address holder), so never fetch private/local targets.
+    const urlError = validateOutboundUrl(settings.url);
+    if (urlError) {
+        return { success: false, message: `send webhook error: ${urlError}` };
+    }
+    if (typeof settings.body !== 'string') {
+        return { success: false, message: 'send webhook error: invalid body' };
+    }
+    let headers: Record<string, string>;
+    try {
+        headers = JSON.parse(settings.headers);
+    } catch {
+        return { success: false, message: 'send webhook error: invalid headers JSON' };
+    }
     const body = formatWebhookBody(settings.body, formatMap);
-    const response = await fetch(settings.url, {
-        method: settings.method,
-        headers: JSON.parse(settings.headers),
-        body: body
-    });
+    let response: Response;
+    try {
+        response = await fetch(settings.url, {
+            method: settings.method,
+            headers,
+            body: body,
+            // Do not follow redirects: a public URL must not bounce the
+            // request (with mail content) to a private/internal target.
+            redirect: 'manual',
+        });
+    } catch (error) {
+        console.log("send webhook error", error);
+        return { success: false, message: `send webhook error: ${error instanceof Error ? error.message : String(error)}` };
+    }
     if (!response.ok) {
         console.log("send webhook error", response.status, response.statusText);
         return { success: false, message: `send webhook error: ${response.status} ${response.statusText}` };
@@ -811,7 +799,14 @@ export async function triggerWebhook(
         return
     }
     const parsedEmail = await commonParseMail(parsedEmailContext);
-    const matchingWebhooks = filterWebhooks(webhookList, parsedEmail, address);
+    // Skip malformed settings already stored in KV (e.g. a missing or
+    // non-string body) so one bad Webhook cannot block the others.
+    const matchingWebhooks = filterWebhooks(webhookList, parsedEmail, address)
+        .filter(settings => {
+            if (typeof settings.body === 'string') return true;
+            console.error('Skipping webhook with invalid body', settings.url);
+            return false;
+        });
     if (matchingWebhooks.length === 0) return;
     const mailRow = storedMailId ? await c.env.DB.prepare(
         `SELECT id, address, created_at FROM raw_mails WHERE id = ? AND address = ?`

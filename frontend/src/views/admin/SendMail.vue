@@ -1,19 +1,22 @@
-<script setup>
+<script setup lang="ts">
 import '@wangeditor/editor/dist/css/style.css'
+import type { IDomEditor } from '@wangeditor/editor'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { useScopedI18n } from '@/i18n/app'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
 import { SendRound } from '@vicons/material'
 import { api } from '../../api'
+import MailTemplates from '../../components/MailTemplates.vue'
 import ShadowHtmlComponent from '../../components/ShadowHtmlComponent.vue'
 import { useGlobalState } from '../../store'
+import { getErrorMessage } from '../../utils'
 import { blockRemoteContent } from '../../utils/remote-content-policy'
 import { sanitizeHtml } from '../../utils/sanitize-html'
 
 const message = useMessage()
 const isPreview = ref(false)
-const editorRef = shallowRef()
+const editorRef = shallowRef<IDomEditor | undefined>()
 const sending = ref(false)
 const { autoLoadRemoteImages, isDark } = useGlobalState()
 
@@ -42,14 +45,14 @@ const previewContent = computed(() => {
         : blockRemoteContent(content).html
 })
 
-const normalizeSendMailText = (content) => {
+const normalizeSendMailText = (content: string): string => {
     return content
         .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
 }
 
-const hasSendMailContent = (content, contentType) => {
+const hasSendMailContent = (content: string, contentType: string): boolean => {
     if (typeof content !== 'string' || !content) {
         return false
     }
@@ -126,7 +129,7 @@ const send = async () => {
         isPreview.value = false
         message.success(t("successSend"));
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
     } finally {
         sending.value = false
     }
@@ -154,7 +157,7 @@ onBeforeUnmount(() => {
     editor.destroy()
 })
 
-const handleCreated = (editor) => {
+const handleCreated = (editor: IDomEditor) => {
     editorRef.value = editor;
 }
 </script>
@@ -166,6 +169,8 @@ const handleCreated = (editor) => {
                 <div class="composer-title">
                     <h2>{{ t('composeMail') }}</h2>
                     <n-text depth="3">{{ t('adminComposeTip') }}</n-text>
+                    <MailTemplates scope="admin"
+                        v-model="sendMailModel" :disabled="sending" @applied="isPreview = false" />
                 </div>
             </template>
 
@@ -254,7 +259,7 @@ const handleCreated = (editor) => {
 .composer-page {
     width: 100%;
     padding: 14px 0 24px;
-    text-align: left;
+    text-align: start;
 }
 
 .composer-card {
@@ -335,11 +340,11 @@ const handleCreated = (editor) => {
 .compose-textarea :deep(.n-input__textarea-el),
 .compose-textarea :deep(.n-input__placeholder) {
     line-height: 1.7;
-    text-align: left;
+    text-align: start;
 }
 
 .composer-form :deep(.n-input__input-el) {
-    text-align: left;
+    text-align: start;
 }
 
 .composer-actions {
@@ -378,8 +383,8 @@ const handleCreated = (editor) => {
 
     .format-options :deep(.n-radio-button) {
         min-width: 0;
-        padding-right: 8px;
-        padding-left: 8px;
+        padding-inline-end: 8px;
+        padding-inline-start: 8px;
     }
 
     .rich-editor :deep(.w-e-toolbar) {

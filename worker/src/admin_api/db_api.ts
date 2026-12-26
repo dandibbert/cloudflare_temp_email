@@ -57,6 +57,20 @@ CREATE INDEX IF NOT EXISTS idx_address_source_meta ON address(source_meta);
 
 CREATE INDEX IF NOT EXISTS idx_address_expires_at ON address(expires_at);
 
+CREATE TABLE IF NOT EXISTS mailbox_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    address_id INTEGER NOT NULL REFERENCES address(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    expires_at INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(address_id, scope, key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mailbox_settings_expires_at ON mailbox_settings(expires_at) WHERE expires_at IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS auto_reply_mails (
     id INTEGER PRIMARY KEY,
     source_prefix TEXT,
@@ -75,6 +89,7 @@ CREATE TABLE IF NOT EXISTS address_sender (
     address TEXT UNIQUE,
     balance INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1,
+    review_status TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -263,6 +278,12 @@ export default {
             if (tableInfo.results && tableInfo.results.length > 0
                 && !tableInfo.results.some((col: any) => col.name === 'raw_chunk_key')) {
                 await c.env.DB.exec(`ALTER TABLE raw_mails ADD COLUMN raw_chunk_key TEXT;`);
+            }
+        }
+        if (!version || compareVersions(version, "v0.0.14") < 0) {
+            const tableInfo = await c.env.DB.prepare(`PRAGMA table_info(address_sender)`).all();
+            if (tableInfo.results.length && !tableInfo.results.some(col => col.name === 'review_status')) {
+                await c.env.DB.exec(`ALTER TABLE address_sender ADD COLUMN review_status TEXT;`);
             }
         }
         if (!version || compareVersions(version, CONSTANTS.DB_VERSION) < 0) {

@@ -111,7 +111,8 @@ test('real receive, raw-header filters, stored From and attachment downloads', a
     });
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const port = (server.address() as AddressInfo).port;
+  const url = `http://wasm-webhook.example:${port}`;
   try {
     const filter = { operator: 'and', children: [
       { field: 'header.From', operator: 'contains', value: 'sender@example.com' },
@@ -122,6 +123,9 @@ test('real receive, raw-header filters, stored From and attachment downloads', a
       body: '{"id":"${id}","from":"${from}","text":"${parsedText}","attachments":${attachments}}',
     };
     for (const [endpoint, scope] of [['/api/webhook/settings', '/user'], ['/admin/mail_webhook/settings', '/admin']]) {
+      const blocked = await request.post(endpoint, { headers, data: { ...settings, url: `http://127.0.0.1:${port}` + scope } });
+      expect(blocked.ok()).toBe(false);
+      expect(await blocked.text()).toContain('URL host is not allowed');
       const saved = await request.post(endpoint, { headers, data: { ...settings, url: url + scope } });
       expect(saved.ok(), await saved.text()).toBe(true);
     }

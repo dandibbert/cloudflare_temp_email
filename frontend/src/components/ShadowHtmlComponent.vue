@@ -1,11 +1,11 @@
 <template>
     <div class="mail-boundary">
-        <div v-if="useFallback" class="mail-document" v-html="htmlContent"></div>
-        <div v-else ref="shadowHost" class="mail-document"></div>
+        <div v-if="useFallback" class="mail-document" :dir="direction" v-html="htmlContent"></div>
+        <div v-else ref="shadowHost" class="mail-document" :dir="direction"></div>
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 
 const props = defineProps({
@@ -13,14 +13,18 @@ const props = defineProps({
         type: String,
         required: true,
     },
+    direction: {
+        type: String,
+        default: 'ltr',
+    },
     isDark: {
         type: Boolean,
         default: false,
     },
 });
 
-const shadowHost = ref(null);
-let shadowRoot = null;
+const shadowHost = ref<HTMLDivElement | null>(null);
+let shadowRoot: ShadowRoot | null = null;
 const useFallback = ref(false);
 
 /**

@@ -1,5 +1,5 @@
-<script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+<script setup lang="ts">
+import { ref, onMounted, computed, watch, type PropType } from 'vue'
 import { useScopedI18n } from '@/i18n/app'
 import { useRouter } from 'vue-router'
 import { NewLabelOutlined, EmailOutlined, RedeemOutlined } from '@vicons/material'
@@ -11,16 +11,55 @@ import { useGlobalState } from '../../store'
 import { api } from '../../api'
 import { getRouterPathWithLang, hashPassword, resolveExpiryPayload } from '../../utils'
 
+interface ExpiryPayload {
+    expiresAt?: string
+}
+
+interface NewAddressResponse {
+    jwt: string
+    password?: string
+}
+
+interface AddressLoginResponse {
+    jwt: string
+}
+
+interface FakerModule {
+    faker: {
+        internet: {
+            email: () => string
+        }
+    }
+}
+
+type NewAddressPathFn = (
+    address_name: string,
+    domain: string,
+    cf_token: string,
+    enableRandomSubdomain: boolean,
+    expiryPayload?: ExpiryPayload,
+) => Promise<NewAddressResponse>
+
+const getErrorMessage = (error: unknown): string => (
+    error instanceof Error ? error.message || "error" : String(error)
+)
+
 const props = defineProps({
     bindUserAddress: {
-        type: Function,
+        type: Function as PropType<() => Promise<void>>,
         default: async () => { await api.bindUserAddress(); },
         required: true
     },
     newAddressPath: {
-        type: Function,
-        default: async (address_name, domain, cf_token, enableRandomSubdomain, expiryPayload = {}) => {
-            return await api.fetch("/api/new_address", {
+        type: Function as PropType<NewAddressPathFn>,
+        default: async (
+            address_name: string,
+            domain: string,
+            cf_token: string,
+            enableRandomSubdomain: boolean,
+            expiryPayload: ExpiryPayload = {}
+        ) => {
+            return await api.fetch<NewAddressResponse>("/api/new_address", {
                 method: "POST",
                 body: JSON.stringify({
                     name: address_name,
@@ -53,10 +92,11 @@ const credential = ref('')
 const emailName = ref("")
 const emailDomain = ref("")
 const cfToken = ref("")
+const createTurnstileRef = ref<InstanceType<typeof Turnstile> | null>(null)
 const subdomainMode = ref("normal")
 const customSubdomain = ref("")
 const expiryMode = ref("never")
-const expiresAt = ref(null)
+const expiresAt = ref<number | null>(null)
 const expiryOptions = computed(() => [
     { label: t('neverExpires'), value: 'never' },
     { label: t('expiry1h'), value: '1h' },
@@ -67,7 +107,7 @@ const expiryOptions = computed(() => [
     { label: t('expiryCustom'), value: 'custom' },
 ])
 const loginCfToken = ref("")
-const loginTurnstileRef = ref(null)
+const loginTurnstileRef = ref<InstanceType<typeof Turnstile> | null>(null)
 const loginMethod = ref('credential') // 'credential' or 'password'
 const loginAddress = ref('')
 const loginPassword = ref('')
@@ -89,7 +129,7 @@ const login = async () => {
             return;
         }
         try {
-            const res = await api.fetch('/api/address_login', {
+            const res = await api.fetch<AddressLoginResponse>('/api/address_login', {
                 method: 'POST',
                 body: JSON.stringify({
                     email: loginAddress.value,
@@ -101,17 +141,18 @@ const login = async () => {
             await api.getSettings();
             try {
                 await props.bindUserAddress();
-            } catch (error) {
-                message.error(`${t('bindUserAddressError')}: ${error.message}`);
+            } catch (error: unknown) {
+                message.error(`${t('bindUserAddressError')}: ${getErrorMessage(error)}`);
             }
             await router.push(getRouterPathWithLang("/", locale.value));
-        } catch (error) {
-            message.error(error.message || "error");
+        } catch (error: unknown) {
+            message.error(getErrorMessage(error));
             loginTurnstileRef.value?.refresh?.();
         }
         return;
     }
-    if (!credential.value) {
+    const trimmedCredential = credential.value.trim();
+    if (!trimmedCredential) {
         message.error(t('credentialInput'));
         return;
     }
@@ -119,20 +160,20 @@ const login = async () => {
         await api.fetch('/open_api/credential_login', {
             method: 'POST',
             body: JSON.stringify({
-                credential: credential.value,
+                credential: trimmedCredential,
                 cf_token: loginCfToken.value
             })
         });
-        jwt.value = credential.value;
+        jwt.value = trimmedCredential;
         await api.getSettings();
         try {
             await props.bindUserAddress();
-        } catch (error) {
-            message.error(`${t('bindUserAddressError')}: ${error.message}`);
+        } catch (error: unknown) {
+            message.error(`${t('bindUserAddressError')}: ${getErrorMessage(error)}`);
         }
         await router.push(getRouterPathWithLang("/", locale.value));
-    } catch (error) {
-        message.error(error.message || "error");
+    } catch (error: unknown) {
+        message.error(getErrorMessage(error));
         loginTurnstileRef.value?.refresh?.();
     }
 }
@@ -162,7 +203,8 @@ const generateNameLoading = ref(false);
 const generateName = async () => {
     try {
         generateNameLoading.value = true;
-        const { faker } = await import('https://esm.sh/@faker-js/faker');
+        const fakerUrl: string = 'https://esm.sh/@faker-js/faker';
+        const { faker } = await import(/* @vite-ignore */ fakerUrl) as FakerModule;
         emailName.value = faker.internet.email()
             .split('@')[0]
             .toLowerCase()
@@ -170,11 +212,12 @@ const generateName = async () => {
             .replace(/\.{2,}/g, '.')
             .replace(addressRegex.value, '');
         // support maxAddressLen
-        if (emailName.value.length > openSettings.value.maxAddressLen) {
-            emailName.value = emailName.value.slice(0, openSettings.value.maxAddressLen);
+        const maxAddressLen = openSettings.value.maxAddressLen;
+        if (maxAddressLen && emailName.value.length > maxAddressLen) {
+            emailName.value = emailName.value.slice(0, maxAddressLen);
         }
-    } catch (error) {
-        message.error(error.message || "error");
+    } catch (error: unknown) {
+        message.error(getErrorMessage(error));
     } finally {
         generateNameLoading.value = false;
     }
@@ -182,15 +225,22 @@ const generateName = async () => {
 
 const expiryEnabled = computed(() => props.enableExpiry && openSettings.value.enableAddressExpiry);
 
+const createDisabled = computed(() => {
+    if (openSettings.value.cfTurnstileSiteKey && !cfToken.value) return true;
+    if (subdomainMode.value === 'custom' && !customSubdomain.value.trim()) return true;
+    return expiryEnabled.value && expiryMode.value === 'custom' && !expiresAt.value;
+});
+
 const newEmail = async () => {
     try {
-        let expiryPayload = {};
+        let expiryPayload: ExpiryPayload = {};
         if (expiryEnabled.value) {
-            expiryPayload = resolveExpiryPayload(expiryMode.value, expiresAt.value);
-            if (!expiryPayload) {
+            const resolvedExpiry = resolveExpiryPayload(expiryMode.value, expiresAt.value);
+            if (!resolvedExpiry) {
                 message.error(t('invalidExpiryDateTime'));
                 return;
             }
+            expiryPayload = resolvedExpiry;
         }
         // If custom names are disabled, send empty name to trigger backend auto-generation
         const nameToSend = openSettings.value.disableCustomAddressName ? "" : emailName.value;
@@ -211,11 +261,12 @@ const newEmail = async () => {
         showAddressCredential.value = true;
         try {
             await props.bindUserAddress();
-        } catch (error) {
-            message.error(`${t('bindUserAddressError')}: ${error.message}`);
+        } catch (error: unknown) {
+            message.error(`${t('bindUserAddressError')}: ${getErrorMessage(error)}`);
         }
-    } catch (error) {
-        message.error(error.message || "error");
+    } catch (error: unknown) {
+        message.error(getErrorMessage(error));
+        createTurnstileRef.value?.refresh?.();
     }
 };
 
@@ -389,13 +440,13 @@ onMounted(async () => {
                                 <n-date-picker v-if="expiryMode === 'custom'" v-model:value="expiresAt"
                                     type="datetime" format="yyyy-MM-dd HH:mm:ss" clearable
                                     :placeholder="t('selectExpiryDateTime')"
-                                    :is-date-disabled="(ts) => ts < new Date().setHours(0, 0, 0, 0)"
+                                    :is-date-disabled="(ts: number) => ts < new Date().setHours(0, 0, 0, 0)"
                                     style="width: 100%; margin-top: 8px;" />
                             </div>
                         </n-form-item-row>
-                        <Turnstile v-model:value="cfToken" />
+                        <Turnstile ref="createTurnstileRef" v-model:value="cfToken" />
                         <n-button type="primary" block secondary strong @click="newEmail" :loading="loading"
-                            :disabled="(subdomainMode === 'custom' && !customSubdomain.trim()) || (expiryEnabled && expiryMode === 'custom' && !expiresAt)">
+                            :disabled="createDisabled">
                             <template #icon>
                                 <n-icon :component="NewLabelOutlined" />
                             </template>
@@ -459,6 +510,6 @@ onMounted(async () => {
 }
 
 .n-form {
-    text-align: left;
+    text-align: start;
 }
 </style>

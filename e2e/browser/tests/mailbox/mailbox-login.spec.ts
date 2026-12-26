@@ -7,7 +7,7 @@ async function openPasswordOnlyMailbox(page: Page, token: string) {
   // Load the Worker settings before the selector reads the local credential cache.
   await page.route('**/api/settings', async route => {
     await page.waitForFunction(async () => {
-      const storeModule = '/src/store/index.js';
+      const storeModule = '/src/store/index.ts';
       const { useGlobalState } = await import(storeModule);
       return useGlobalState().openSettings.value.addressPasswordLoginOnly;
     });
@@ -15,6 +15,38 @@ async function openPasswordOnlyMailbox(page: Page, token: string) {
   }, { times: 1 });
   await page.goto(`${FRONTEND_URL}/en/?jwt=${token}`);
 }
+
+test('an expired account does not interrupt anonymous mailbox creation or Send Mail', async ({ page, request }) => {
+  const expired = await sign({ user_id: 1, exp: Math.floor(Date.now() / 1000) - 60 }, 'e2e-test-secret-key', 'HS256');
+  await page.addInitScript(token => localStorage.setItem('userJwt', token), expired);
+  const settings = page.waitForResponse('**/user_api/settings');
+  await page.goto(`${FRONTEND_URL}/en/`);
+  expect((await settings).status()).toBe(401);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('userJwt'))).toBeFalsy();
+  const retries: string[] = [];
+  page.on('request', req => {
+    if (req.headers()['x-user-token'] === expired) retries.push(new URL(req.url()).pathname);
+  });
+
+  await page.getByRole('button', { name: 'Create Email Address', exact: true }).click();
+  const form = page.locator('.n-tab-pane:visible form');
+  await form.locator('.n-input-group .n-input input').fill(`expireduser${Date.now()}`);
+  const created = page.waitForResponse('**/api/new_address');
+  await form.getByRole('button', { name: 'Create Email Address', exact: true }).click();
+  const mailbox = await (await created).json();
+  try {
+    await expect(page.getByTestId('address-credential-address')).toHaveText(mailbox.address);
+    await page.keyboard.press('Escape');
+    const balance = page.waitForResponse('**/api/send_balance');
+    await page.getByText('Send Mail', { exact: true }).click();
+    expect((await balance).status()).toBe(200);
+    await expect(page.locator('.composer-title')).toContainText(mailbox.address);
+    expect(await page.evaluate(() => localStorage.getItem('jwt'))).toBe(mailbox.jwt);
+    expect(retries).toEqual([]);
+  } finally {
+    await deleteAddress(request, mailbox.jwt);
+  }
+});
 
 for (const mode of ['default', 'password-only', 'password-disabled']) {
   test(`mailbox creation and password controls: ${mode}`, async ({ page, request }, testInfo) => {
@@ -108,6 +140,63 @@ for (const mode of ['default', 'password-only', 'password-disabled']) {
     }
   });
 }
+
+test('mailbox creation requires a fresh Turnstile token after a failed attempt', async ({ page, request }) => {
+  await page.route('**/open_api/settings', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), cfTurnstileSiteKey: 'test' } });
+  });
+  await page.route('https://challenges.cloudflare.com/turnstile/**', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `
+      let renders = 0;
+      window.turnstile = {
+        render(selector, { callback }) {
+          const token = 'token-' + ++renders;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'Verify (test)';
+          button.onclick = () => { button.disabled = true; callback(token); };
+          document.querySelector(selector).append(button);
+          return selector;
+        },
+        remove(selector) { document.querySelector(selector).replaceChildren(); }
+      };
+    `,
+  }));
+  await page.route('**/api/new_address', route => route.fulfill({ status: 400, body: 'Address unavailable' }), { times: 1 });
+  await page.goto(`${FRONTEND_URL}/en/`);
+  const create = page.getByRole('button', { name: 'Create Email Address', exact: true });
+  await create.click();
+  const form = page.locator('.n-tab-pane:visible form');
+  const name = `retry${Date.now()}`;
+  const input = form.locator('.n-input-group .n-input input');
+  await input.fill(name);
+  await form.locator('.n-input-group .n-select').click();
+  await page.getByText('manual.example.com', { exact: true }).click();
+  const verify = page.getByRole('button', { name: 'Verify (test)' });
+  await expect(create).toBeDisabled();
+  await verify.click();
+  const first = page.waitForRequest('**/api/new_address');
+  await create.click();
+  expect((await first).postDataJSON().cf_token).toBe('token-1');
+  await expect(page.getByText(/Address unavailable/)).toBeVisible();
+  await expect(create).toBeDisabled();
+  await expect(input).toHaveValue(name);
+  await expect(form.locator('.n-input-group .n-select')).toContainText('manual.example.com');
+  await verify.click();
+  await expect(create).toBeEnabled();
+  const retry = page.waitForResponse('**/api/new_address');
+  await create.click();
+  const response = await retry;
+  expect(response.ok()).toBeTruthy();
+  const { jwt } = await response.json();
+  try {
+    expect(response.request().postDataJSON()).toMatchObject({ name, domain: 'manual.example.com', cf_token: 'token-2' });
+  } finally {
+    await deleteAddress(request, jwt);
+  }
+});
 
 test('renewal updates the current JWT; expired cached sessions require login', async ({ page, request }, testInfo) => {
   const mailbox = await createTestAddress(request, 'cached-login');
@@ -355,7 +444,12 @@ for (const sessionChange of ['cleared', 'changed']) {
         }));
       }, nextToken);
       releaseSettings();
-      await expect(page.locator('.address-select')).toBeVisible();
+      if (sessionChange === 'cleared') {
+        await expect(page.getByRole('button', { name: 'Log In to Mailbox', exact: true })).toBeVisible();
+        await expect(page.locator('.address-select')).toHaveCount(0);
+      } else {
+        await expect(page.locator('.address-select')).toContainText(other.address);
+      }
       expect(await page.evaluate(() => localStorage.getItem('jwt'))).toBe(nextToken);
     } finally {
       releaseSettings();

@@ -1,22 +1,32 @@
-<script setup>
+<script setup lang="ts">
 import '@wangeditor/editor/dist/css/style.css'
+import type { IDomEditor } from '@wangeditor/editor'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { useScopedI18n } from '@/i18n/app'
-import { computed, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, shallowRef, type PropType } from 'vue'
+import type { SelectOption } from 'naive-ui'
 import { SendRound } from '@vicons/material'
 import AdminContact from '../common/AdminContact.vue'
+import MailTemplates from '../../components/MailTemplates.vue'
 import ShadowHtmlComponent from '../../components/ShadowHtmlComponent.vue'
 
 import { useGlobalState } from '../../store'
 import { api } from '../../api'
+import { getErrorMessage } from '../../utils'
 import { blockRemoteContent } from '../../utils/remote-content-policy'
 import { sanitizeHtml } from '../../utils/sanitize-html'
 
+interface SendMailSettings {
+    address: string
+    send_balance: number
+    send_access_status?: string
+}
+
 const message = useMessage()
 const isPreview = ref(false)
-const editorRef = shallowRef()
+const editorRef = shallowRef<IDomEditor | undefined>()
 const sending = ref(false)
-const settings = ref({
+const settings = ref<SendMailSettings>({
     address: '',
     send_balance: 0,
 })
@@ -27,7 +37,7 @@ const props = defineProps({
         default: 0,
     },
     addressOptions: {
-        type: Array,
+        type: Array as PropType<SelectOption[]>,
         default: () => [],
     },
     addressLoading: {
@@ -44,10 +54,10 @@ const {
 
 const { t } = useScopedI18n('views.index.SendMail')
 
-const getApiPath = (path) => `/user_api/address/${props.addressId}/${path}`
+const getApiPath = (path: string) => `/user_api/address/${props.addressId}/${path}`
 
 const refreshSettings = async () => {
-    settings.value = await api.fetch(getApiPath('settings'))
+    settings.value = await api.fetch<SendMailSettings>(getApiPath('settings'))
 }
 
 const contentTypes = computed(() => [
@@ -63,14 +73,14 @@ const previewContent = computed(() => {
         : blockRemoteContent(content).html
 })
 
-const normalizeSendMailText = (content) => {
+const normalizeSendMailText = (content: string) => {
     return content
         .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
 }
 
-const hasSendMailContent = (content, contentType) => {
+const hasSendMailContent = (content: string, contentType: string) => {
     if (typeof content !== 'string' || !content) {
         return false
     }
@@ -141,7 +151,7 @@ const send = async () => {
         message.success(t("successSend"));
         emit('sent')
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
     } finally {
         sending.value = false
     }
@@ -158,7 +168,7 @@ const requestAccess = async () => {
         message.success(t("requestSuccess"))
         await refreshSettings();
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
     }
 }
 
@@ -184,7 +194,7 @@ onBeforeUnmount(() => {
     editor.destroy()
 })
 
-const handleCreated = (editor) => {
+const handleCreated = (editor: IDomEditor) => {
     editorRef.value = editor;
 }
 
@@ -201,6 +211,9 @@ onMounted(async () => {
             <template #header>
                 <div class="composer-title">
                     <h2>{{ t('composeMail') }}</h2>
+                    <MailTemplates v-if="addressId" :key="addressId" :scope="`mailbox:${addressId}`"
+                        :address="settings.address" v-model="sendMailModel" :disabled="sending"
+                        :delete-only="!(settings.send_balance > 0)" @applied="isPreview = false" />
                 </div>
             </template>
             <template #header-extra>
@@ -231,9 +244,15 @@ onMounted(async () => {
                     <div class="access-state">
                         <div class="access-copy">
                             <h3>{{ t('balanceUnavailable') }}</h3>
-                            <p>{{ t('requestAccessTip', { address: settings.address }) }}</p>
+                            <p v-if="settings.send_access_status === 'pending'">{{ t('requestSuccess') }}</p>
+                            <p v-else-if="settings.send_access_status === 'revoked'">{{ t('revokedTip') }}</p>
+                            <p v-else>{{ t('requestAccessTip', { address: settings.address }) }}</p>
                         </div>
-                        <n-button type="primary" @click="requestAccess">{{ t('requestAccess') }}</n-button>
+                        <n-button type="primary"
+                            :disabled="settings.send_access_status === 'pending'"
+                            @click="requestAccess">
+                            {{ settings.send_access_status === 'pending' ? t('pending') : t('requestAccess') }}
+                        </n-button>
                     </div>
                     <div class="admin-contact"><AdminContact /></div>
                 </div>
@@ -308,7 +327,7 @@ onMounted(async () => {
 .composer-page {
     width: 100%;
     padding: 14px 0 24px;
-    text-align: left;
+    text-align: start;
 }
 
 .composer-card {
@@ -417,11 +436,11 @@ onMounted(async () => {
 .compose-textarea :deep(.n-input__textarea-el),
 .compose-textarea :deep(.n-input__placeholder) {
     line-height: 1.7;
-    text-align: left;
+    text-align: start;
 }
 
 .composer-form :deep(.n-input__input-el) {
-    text-align: left;
+    text-align: start;
 }
 
 .composer-actions {
@@ -460,7 +479,7 @@ onMounted(async () => {
     }
 
     .composer-card :deep(.n-card-header__extra) {
-        margin-left: auto;
+        margin-inline-start: auto;
     }
 
     .editor-panel-header {
@@ -480,8 +499,8 @@ onMounted(async () => {
 
     .format-options :deep(.n-radio-button) {
         min-width: 0;
-        padding-right: 8px;
-        padding-left: 8px;
+        padding-inline-end: 8px;
+        padding-inline-start: 8px;
     }
 
     .rich-editor :deep(.w-e-toolbar) {

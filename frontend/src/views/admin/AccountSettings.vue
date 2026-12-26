@@ -1,22 +1,69 @@
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref, h } from 'vue';
 import { useScopedI18n } from '@/i18n/app'
-import { NButton, NPopconfirm, NInput, NSelect, NRadioGroup, NRadio, NSwitch } from 'naive-ui'
+import {
+    NButton, NPopconfirm, NInput, NSelect, NRadioGroup, NRadio, NSwitch,
+    type DataTableColumns
+} from 'naive-ui'
 
 import { useGlobalState } from '../../store'
 import { api } from '../../api'
+import { getErrorMessage } from '../../utils'
+
+type MatchMode = 'any' | 'all'
+
+interface EmailForwardingRule {
+    domains?: string[]
+    forward: string
+    sourcePatterns?: string[]
+    sourceMatchMode?: MatchMode
+    recipientPatterns?: string[]
+    recipientMatchMode?: MatchMode
+    deleteOriginal?: boolean
+}
+
+interface EmailRuleSettings {
+    contentBlockList?: string[]
+    blockReceiveUnknowAddressEmail: boolean
+    emailForwardingList: EmailForwardingRule[]
+}
+
+interface AddressCreationSubdomainMatchStatus {
+    envConfigured: boolean
+    envEnabled: boolean
+    storedEnabled: boolean | undefined
+    effectiveEnabled: boolean
+}
+
+interface SendMailLimitConfig {
+    dailyEnabled?: boolean
+    monthlyEnabled?: boolean
+    dailyLimit?: number | null
+    monthlyLimit?: number | null
+}
+
+interface AccountSettingsResponse {
+    blockList?: string[]
+    sendBlockList?: string[]
+    verifiedAddressList?: string[]
+    fromBlockList?: string[]
+    noLimitSendAddressList?: string[]
+    emailRuleSettings?: Partial<EmailRuleSettings>
+    addressCreationSubdomainMatchStatus?: Partial<AddressCreationSubdomainMatchStatus>
+    sendMailLimitConfig?: SendMailLimitConfig
+}
 
 const { loading, openSettings } = useGlobalState()
 const message = useMessage()
 
 const { t } = useScopedI18n('views.admin.AccountSettings')
 
-const addressBlockList = ref([])
-const sendAddressBlockList = ref([])
-const noLimitSendAddressList = ref([])
-const verifiedAddressList = ref([])
-const fromBlockList = ref([])
-const emailRuleSettings = ref({
+const addressBlockList = ref<string[]>([])
+const sendAddressBlockList = ref<string[]>([])
+const noLimitSendAddressList = ref<string[]>([])
+const verifiedAddressList = ref<string[]>([])
+const fromBlockList = ref<string[]>([])
+const emailRuleSettings = ref<EmailRuleSettings>({
     blockReceiveUnknowAddressEmail: false,
     contentBlockList: [],
     emailForwardingList: []
@@ -25,15 +72,17 @@ const ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE = {
     FOLLOW_ENV: 'follow_env',
     FORCE_ENABLE: 'force_enable',
     FORCE_DISABLE: 'force_disable'
-}
+} as const
+type SubdomainMatchMode = typeof ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE[keyof typeof ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE]
+
 const DEFAULT_SEND_MAIL_DAILY_LIMIT = 100
 const DEFAULT_SEND_MAIL_MONTHLY_LIMIT = 3000
-const addressCreationSubdomainMatchMode = ref(ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE.FOLLOW_ENV)
+const addressCreationSubdomainMatchMode = ref<SubdomainMatchMode>(ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE.FOLLOW_ENV)
 const sendMailDailyLimitEnabled = ref(false)
 const sendMailMonthlyLimitEnabled = ref(false)
-const sendMailDailyLimit = ref(DEFAULT_SEND_MAIL_DAILY_LIMIT)
-const sendMailMonthlyLimit = ref(DEFAULT_SEND_MAIL_MONTHLY_LIMIT)
-const addressCreationSubdomainMatchStatus = ref({
+const sendMailDailyLimit = ref<number | null>(DEFAULT_SEND_MAIL_DAILY_LIMIT)
+const sendMailMonthlyLimit = ref<number | null>(DEFAULT_SEND_MAIL_MONTHLY_LIMIT)
+const addressCreationSubdomainMatchStatus = ref<AddressCreationSubdomainMatchStatus>({
     envConfigured: false,
     envEnabled: false,
     storedEnabled: undefined,
@@ -61,17 +110,17 @@ const subdomainMatchModeOptions = computed(() => {
 })
 
 const showEmailForwardingModal = ref(false)
-const emailForwardingList = ref([])
+const emailForwardingList = ref<EmailForwardingRule[]>([])
 
 
-const emailForwardingColumns = [
+const emailForwardingColumns: DataTableColumns<EmailForwardingRule> = [
     {
         title: t('domain_list'),
         key: 'domains',
         render: (row, index) => {
             return h(NSelect, {
                 value: Array.isArray(row.domains) ? row.domains : [],
-                onUpdateValue: (val) => {
+                onUpdateValue: (val: string[]) => {
                     emailForwardingList.value[index].domains = val
                 },
                 options: openSettings.value?.domains || [],
@@ -89,7 +138,7 @@ const emailForwardingColumns = [
             return h('div', { style: 'display: flex; flex-direction: column; gap: 4px;' }, [
                 h(NSelect, {
                     value: Array.isArray(row.sourcePatterns) ? row.sourcePatterns : [],
-                    onUpdateValue: (val) => {
+                    onUpdateValue: (val: string[]) => {
                         emailForwardingList.value[index].sourcePatterns = val
                     },
                     multiple: true,
@@ -102,8 +151,8 @@ const emailForwardingColumns = [
                 }),
                 h(NRadioGroup, {
                     value: row.sourceMatchMode || 'any',
-                    onUpdateValue: (val) => {
-                        emailForwardingList.value[index].sourceMatchMode = val
+                    onUpdateValue: (val: string) => {
+                        emailForwardingList.value[index].sourceMatchMode = val === 'all' ? 'all' : 'any'
                     },
                     size: 'small',
                     style: 'margin-top: 4px;'
@@ -123,7 +172,7 @@ const emailForwardingColumns = [
             return h('div', { style: 'display: flex; flex-direction: column; gap: 4px;' }, [
                 h(NSelect, {
                     value: Array.isArray(row.recipientPatterns) ? row.recipientPatterns : [],
-                    onUpdateValue: (val) => {
+                    onUpdateValue: (val: string[]) => {
                         emailForwardingList.value[index].recipientPatterns = val
                     },
                     multiple: true,
@@ -136,8 +185,8 @@ const emailForwardingColumns = [
                 }),
                 h(NRadioGroup, {
                     value: row.recipientMatchMode || 'any',
-                    onUpdateValue: (val) => {
-                        emailForwardingList.value[index].recipientMatchMode = val
+                    onUpdateValue: (val: string) => {
+                        emailForwardingList.value[index].recipientMatchMode = val === 'all' ? 'all' : 'any'
                     },
                     size: 'small',
                     style: 'margin-top: 4px;'
@@ -156,7 +205,7 @@ const emailForwardingColumns = [
         render: (row, index) => {
             return h(NInput, {
                 value: row.forward,
-                onUpdateValue: (val) => {
+                onUpdateValue: (val: string) => {
                     emailForwardingList.value[index].forward = val
                 },
                 placeholder: 'forward@example.com'
@@ -169,7 +218,7 @@ const emailForwardingColumns = [
         render: (row, index) => h(NSwitch, {
             value: row.deleteOriginal === true,
             'aria-label': t('delete_original'),
-            onUpdateValue: (val) => {
+            onUpdateValue: (val: boolean) => {
                 emailForwardingList.value[index] = {
                     ...emailForwardingList.value[index],
                     deleteOriginal: val
@@ -180,7 +229,7 @@ const emailForwardingColumns = [
     {
         title: t('actions'),
         key: 'actions',
-        render: (row, index) => {
+        render: (_row, index) => {
             return h('div', { style: 'display: flex; gap: 8px;' }, [
                 h(NPopconfirm, {
                     onPositiveClick: () => {
@@ -261,7 +310,7 @@ const saveEmailForwardingConfig = () => {
     showEmailForwardingModal.value = false
 }
 
-const getSubdomainMatchModeByStoredValue = (storedEnabled) => {
+const getSubdomainMatchModeByStoredValue = (storedEnabled: boolean | undefined): SubdomainMatchMode => {
     if (storedEnabled === true) {
         return ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE.FORCE_ENABLE
     }
@@ -271,7 +320,7 @@ const getSubdomainMatchModeByStoredValue = (storedEnabled) => {
     return ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE.FOLLOW_ENV
 }
 
-const getSubdomainMatchPayloadValue = (mode) => {
+const getSubdomainMatchPayloadValue = (mode: SubdomainMatchMode): boolean | null => {
     if (mode === ADDRESS_CREATION_SUBDOMAIN_MATCH_MODE.FORCE_ENABLE) {
         return true
     }
@@ -290,8 +339,8 @@ const getSendMailLimitPayload = () => {
     }
 }
 
-const isValidSendMailLimit = (value) => {
-    return Number.isInteger(value) && value >= -1
+const isValidSendMailLimit = (value: number | null): value is number => {
+    return typeof value === 'number' && Number.isInteger(value) && value >= -1
 }
 
 const validateSendMailLimit = () => {
@@ -308,7 +357,7 @@ const validateSendMailLimit = () => {
 
 const fetchData = async ({ suppressErrorMessage = false } = {}) => {
     try {
-        const res = await api.fetch(`/admin/account_settings`)
+        const res = await api.fetch<AccountSettingsResponse>(`/admin/account_settings`)
         addressBlockList.value = res.blockList || []
         sendAddressBlockList.value = res.sendBlockList || []
         verifiedAddressList.value = res.verifiedAddressList || []
@@ -334,14 +383,14 @@ const fetchData = async ({ suppressErrorMessage = false } = {}) => {
         sendMailDailyLimitEnabled.value = !!sendMailLimitConfig?.dailyEnabled
         sendMailMonthlyLimitEnabled.value = !!sendMailLimitConfig?.monthlyEnabled
         sendMailDailyLimit.value = sendMailDailyLimitEnabled.value
-            ? sendMailLimitConfig.dailyLimit
+            ? (sendMailLimitConfig?.dailyLimit ?? DEFAULT_SEND_MAIL_DAILY_LIMIT)
             : DEFAULT_SEND_MAIL_DAILY_LIMIT
         sendMailMonthlyLimit.value = sendMailMonthlyLimitEnabled.value
-            ? sendMailLimitConfig.monthlyLimit
+            ? (sendMailLimitConfig?.monthlyLimit ?? DEFAULT_SEND_MAIL_MONTHLY_LIMIT)
             : DEFAULT_SEND_MAIL_MONTHLY_LIMIT
     } catch (error) {
         if (!suppressErrorMessage) {
-            message.error(error.message || "error");
+            message.error(getErrorMessage(error));
         }
         throw error
     }
@@ -370,7 +419,7 @@ const save = async () => {
         })
         message.success(t('successTip'))
     } catch (error) {
-        message.error(error.message || "error");
+        message.error(getErrorMessage(error));
         return
     }
 
@@ -378,7 +427,7 @@ const save = async () => {
         await fetchData({ suppressErrorMessage: true })
     } catch (error) {
         console.warn('Failed to refresh account settings after save', error)
-        message.warning(error.message || "error");
+        message.warning(getErrorMessage(error));
     }
 }
 
@@ -552,7 +601,7 @@ onMounted(async () => {
 <style scoped>
 .center {
     display: flex;
-    text-align: left;
+    text-align: start;
     place-items: center;
     justify-content: center;
     margin: 20px;

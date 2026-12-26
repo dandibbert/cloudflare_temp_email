@@ -21,14 +21,18 @@ Workers Paid 每月含 3,000 封，超出部分 $0.35 / 1000 封。
 
 | 顺序 | 条件 | 通道 | 扣 balance |
 |------|------|------|-----------|
-| 1 | `SEND_MAIL` 已绑定 **且** 收件人在 `verifiedAddressList` | Cloudflare binding（兼容模式） | 否 |
+| 1 | `SEND_MAIL` 已绑定 **且** 收件人在 `verifiedAddressList` | Cloudflare binding（兼容模式） | 直接发送成功时不扣 |
 | 2 | `RESEND_TOKEN` 或 `RESEND_TOKEN_<DOMAIN>` 已配置 | Resend API | 是 |
 | 3 | `SMTP_CONFIG` 含当前域名配置 | worker-mailer SMTP | 是 |
 | 4 | `SEND_MAIL` 已绑定，且发信域名在 `SEND_MAIL_DOMAINS` 中，或该列表未配置/为空（以上均未命中） | **Cloudflare binding（推荐主通道）** | 是 |
 | — | 以上均未命中 | 抛错 | — |
 
 > [!NOTE]
-> binding 发信失败会直接报错。
+> 将 Worker Secret `SEND_MAIL_FALLBACK_PROVIDERS` 配成有序 JSON 数组，例如 `[{"provider":"resend","resendToken":"re_..."},{"provider":"smtp","smtpConfig":{"example.com":{"host":"smtp.example.com","port":465,"secure":true,"authType":["plain","login"],"credentials":{"username":"...","password":"..."}}}}]`。每项使用独立的 Resend Token，或者使用与 `SMTP_CONFIG` 相同的按域名配置。发送失败就按顺序尝试下一项，成功即停止。若上游已受理但响应超时，收件人可能收到重复邮件。备用通道发送成功后按普通发信规则扣费。
+>
+> 可在备用 Resend 项中添加 `"domains":["example.com"]`，按发件人域名精确匹配，忽略大小写和首尾空格。省略 `domains` 时对所有域名生效，设为 `[]` 时跳过该项。
+>
+> 在管理后台的用户设置中，保留原验证码发件人，并在 **备用验证码发件人** 中按顺序添加地址。每个地址都应使用已配置发信的域名，每次尝试使用同一个验证码。能查看实际发件邮箱发件箱的人也能看到验证码。系统验证码不扣发件地址余额，仍计入全站发件额度。
 
 ## 使用 Cloudflare `send_email` binding（推荐）
 
@@ -61,6 +65,12 @@ send_email = [
 > Cloudflare DNS 控制面板中代理（橙云）记录会阻止 Resend
 > 完成验证，且一次失败的尝试可能需要数小时才能重试。
 > 参见 [#515](https://github.com/dreamhunter2333/cloudflare_temp_email/issues/515)。
+
+如果 DNS 服务商会自动补上区域名，请填写相对于该区域的记录名称。例如，要在 `b.example.com` 区域添加 `a.b.example.com`，名称填 `a`。添加 MX 记录后可查询实际生效的名称：
+
+```bash
+nslookup -qt="mx" a.b.example.com 1.1.1.1
+```
 
 `API KEYS` 页面创建 `api key`
 
@@ -181,6 +191,10 @@ wrangler secret put SMTP_CONFIG
 
 邮箱地址发送邮件需要有该地址的发信余额。余额机制如下：
 
+D1 `v0.0.14` · `DISABLE_ANONYMOUS_DEFAULT_SEND_BALANCE = true` · `DEFAULT_SEND_BALANCE = 5`
+
+此配置下，只有没有发件记录的邮箱在绑定后可领取一次 5 封额度，已有待审核申请的邮箱不会自动领取。自动发放标为「已审核」，手动申请标为「待审核」。删除邮箱会保留已有发件记录，状态改为「已失效」，同时停用发件、清零余额。同名邮箱重建后可重新申请人工审核，审核前余额仍为 0。只有管理员主动删除发件记录才会重置默认额度领取资格。
+
 1. **自动初始化默认额度**：当 `DEFAULT_SEND_BALANCE > 0` 时，用户打开前端发信页或第一次调用发信接口时，系统会自动为该地址初始化默认额度
 2. **手动申请**：如果 `DEFAULT_SEND_BALANCE = 0`，使用者可以在前端切换到目标邮箱地址并点击「申请权限」，为当前地址创建待管理员处理的发信权限记录
 3. **无限制发送**：以下方式可以跳过余额检查：
@@ -188,9 +202,9 @@ wrangler secret put SMTP_CONFIG
    - 配置 `NO_LIMIT_SEND_ROLE` 环境变量，指定可以无限发送的用户角色
 
 > [!NOTE]
-> `DEFAULT_SEND_BALANCE` 仅在地址尚无 `address_sender` 记录时自动插入初始额度（`ON CONFLICT DO NOTHING`），已有记录（包括管理员禁用或手动设置的行）一律保持原样，runtime 不会修改；历史异常或被禁用的地址需由管理员在后台手动启用并设置余额。
+> 兑换码为目标邮箱增加发件额度。没有发件记录且符合领取条件时，系统先发放默认额度，再累加兑换额度。若原记录因删除邮箱而失效，重建后兑换只启用本次兑换的额度。管理员主动禁用的邮箱仍需管理员重新启用。
 >
-> 第 1 层 `verifiedAddressList` 命中时不扣余额，但同样计入发信额度；第 2/3/4 层统一扣 balance。
+> 兼容通道直接发送成功时计入发信额度，不扣余额。需要检查余额的发件人通过第 2 至 4 层或备用通道发送成功时扣余额。
 >
 > 发信额度对**全部**发信渠道生效，admin 发信接口也会一起计入。
 >

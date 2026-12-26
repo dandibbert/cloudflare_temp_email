@@ -43,7 +43,12 @@ globalThis.fetch = async (input, init) => {
         model: string; messages?: Message[]; system?: string; instructions?: string; input?: string;
         store?: boolean; max_tokens?: number; max_completion_tokens?: number; max_output_tokens?: number;
     }>();
-    if (request.method !== 'POST' || body.model !== MODEL) return new Response(null, { status: 400 });
+    if (request.method !== 'POST' || request.redirect !== 'manual' || body.model !== MODEL
+        || request.headers.has('cookie') || request.headers.has('x-custom-auth')
+        || request.headers.has('x-user-token')) return new Response(null, { status: 400 });
+    if (url.pathname === '/redirect/chat/completions') {
+        return new Response(null, { status: 302, headers: { location: PROVIDER_ORIGIN + '/v1/chat/completions' } });
+    }
     if (url.pathname === '/v1/messages') {
         if (request.headers.get('x-api-key') !== API_KEY || !request.headers.has('anthropic-version')
             || !body.system || body.messages?.length !== 1 || body.messages[0].role !== 'user' || !body.max_tokens) {
@@ -81,14 +86,26 @@ globalThis.fetch = async (input, init) => {
 };
 
 export function mailProcessingTestEnv(request: Request, env: Bindings): Partial<Bindings> {
+    const review = request.headers.get('x-test-send-review');
+    if (review) {
+        return {
+            ENABLE_AI_SEND_REVIEW: review,
+            AI: { run: async (model: string, input: { state: string; questions: { abuse: { type: string } } }) => {
+                if (model !== '@cf/cloudflare/clef-flash' || input.questions.abuse.type !== 'noul') return {};
+                const mail = JSON.parse(input.state);
+                if (mail.content === 'failure') throw new Error('Synthetic review failure');
+                if (mail.to_mail || mail.token || mail.content === 'invalid') return {};
+                if (mail.subject === 'HTML review' && mail.content !== 'Before https://example.invalid/ After') return {};
+                return { answers: { abuse: { type: 'noul', noul: mail.content === 'flagged' ? 0.99 : 0.01 } } };
+            } } as unknown as Ai,
+        };
+    }
     const testProtocol = request.headers.get('x-test-mail-processing-provider');
     const protocol = testProtocol || env.MAIL_PROCESSING_PROVIDER;
     const settings = {
         ENABLE_MAIL_PROCESSING: request.headers.get('x-test-mail-processing-enabled') ?? (testProtocol ? true : env.ENABLE_MAIL_PROCESSING),
         ENABLE_MAIL_PROCESSING_READ_FROM_SERVER: request.headers.get('x-test-mail-processing-read-from-server') ?? env.ENABLE_MAIL_PROCESSING_READ_FROM_SERVER,
         MAIL_PROCESSING_MAX_INPUT_LENGTH: request.headers.get('x-test-mail-processing-max-input-length') ?? env.MAIL_PROCESSING_MAX_INPUT_LENGTH,
-        RATE_LIMITER: request.headers.get('x-test-mail-processing-rate-limited') === 'true'
-            ? { limit: async () => ({ success: false }) } : env.RATE_LIMITER,
     };
     if (protocol === 'workers-ai') {
         const summaryPrompt = request.headers.get('x-test-summary-prompt');
