@@ -23,6 +23,7 @@ interface EmailForwardingRule {
 }
 
 interface EmailRuleSettings {
+    contentBlockList?: string[]
     blockReceiveUnknowAddressEmail: boolean
     emailForwardingList: EmailForwardingRule[]
 }
