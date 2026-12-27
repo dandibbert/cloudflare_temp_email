@@ -19,6 +19,8 @@
 
 ### Funzionalità
 
+- feat: |UI| Rinnova la barra superiore, il piè di pagina e la struttura con intestazione fissa, cambio rapido del tema e drawer a schermo intero su mobile con selettore tema a tre stati.
+- feat: |UI| Aggiunge le tre modalità tema (Automatico, Chiaro, Scuro) e 5 temi predefiniti chiari e scuri nelle impostazioni Aspetto.
 - feat: |Email| Consenti di limitare ogni canale Resend di riserva a specifici domini del mittente.
 - feat: |Email| Limita il saldo iniziale alle caselle collegate e mostra lo stato delle richieste. Eliminando la casella si conserva la richiesta e si disattiva l’invio.
 - feat: |Email| Salva e riutilizza modelli di email personalizzati in questo browser per ciascuna casella di posta (#790).
@@ -35,6 +37,10 @@
 
 ### Correzioni di bug
 
+- fix: |Frontend| Ritentare il caricamento del foglio di stile principale fino a tre volte senza ricaricare la pagina.
+- fix: |Frontend| Mostrare per intero i nomi delle modalità e dei temi predefiniti nella pagina Aspetto sugli schermi stretti.
+- fix: |Frontend| Allineare il testo dell’annuncio nella pagina Informazioni in base alla direzione di lettura.
+- fix: |API| Restituire HTTP 400 se il corpo della richiesta contiene JSON non valido.
 - fix: |i18n| Mostra il cinese semplificato al primo posto e l’inglese al secondo nei menu delle lingue senza modificare il rilevamento della lingua del browser.
 - fix: |Telegram| Quando un utente blocca o sblocca il bot, il cambio di stato viene confermato senza inviare messaggi, evitando errori e nuovi tentativi di consegna del webhook.
 - fix: |Inoltro di posta| Se una destinazione di `FORWARD_ADDRESS_LIST` non riesce (ad esempio perché non è verificata), l’inoltro prosegue verso gli altri indirizzi.

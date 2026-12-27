@@ -19,6 +19,8 @@
 
 ### Neue Funktionen
 
+- feat: |UI| Überarbeitet Kopfzeile, Fußzeile und Seitenrahmen mit fixierter Navigationsleiste, schnellem Hell/Dunkel-Umschalter und Vollbild-Navigations-Drawer mit dreistufiger Themenauswahl auf Mobilgeräten.
+- feat: |UI| Fügt in den Darstellungseinstellungen die drei Themenmodi Automatisch, Hell und Dunkel sowie 5 integrierte helle und dunkle Farbschemata hinzu.
 - feat: |E-Mail| Für jeden Resend-Ersatzeintrag lassen sich Absenderdomains festlegen.
 - feat: |E-Mail| Das Startguthaben lässt sich auf verknüpfte Postfächer beschränken. Der Prüfstatus ist sichtbar. Beim Löschen bleibt der Antrag erhalten und der Versand wird deaktiviert.
 - feat: |E-Mail| Eigene E-Mail-Vorlagen pro Postfach in diesem Browser speichern und wiederverwenden (#790).
@@ -35,6 +37,10 @@
 
 ### Fehlerbehebungen
 
+- fix: |Frontend| Das Haupt-Stylesheet bei einem Fehler bis zu dreimal erneut laden, ohne die Seite neu zu laden.
+- fix: |Frontend| In den Darstellungseinstellungen werden die Namen der Anzeigemodi und Designvorlagen auf schmalen Bildschirmen vollständig angezeigt.
+- fix: |Frontend| Den Ankündigungstext auf der Infoseite an der Leserichtung ausrichten.
+- fix: |API| Bei fehlerhaftem JSON im Anfragekörper wird HTTP 400 zurückgegeben.
 - fix: |i18n| Vereinfachtes Chinesisch steht in den Sprachmenüs an erster Stelle, Englisch an zweiter. Die Erkennung der Browsersprache bleibt unverändert.
 - fix: |Telegram| Beim Blockieren oder Entsperren des Bots werden Statusänderungen ohne Nachricht an den Nutzer bestätigt. Das verhindert Webhook-Fehler und erneute Zustellversuche.
 - fix: |E-Mail-Weiterleitung| Schlägt ein Ziel in `FORWARD_ADDRESS_LIST` fehl (etwa weil es nicht verifiziert ist), wird weiterhin an die übrigen Adressen weitergeleitet.

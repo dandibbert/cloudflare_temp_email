@@ -651,6 +651,10 @@ export const MESSAGE_REGISTRY = {
       "en": "Light",
       "zh": "浅色"
     },
+    "themeAuto": {
+      "en": "Auto",
+      "zh": "自动"
+    },
     "menu": {
       "en": "Menu",
       "zh": "菜单"
@@ -2846,6 +2850,34 @@ export const MESSAGE_REGISTRY = {
     "left": {
       "en": "left",
       "zh": "左侧"
+    },
+    "themeSettings": {
+      "en": "Theme & Colors",
+      "zh": "主题与配色"
+    },
+    "themeMode": {
+      "en": "Theme Mode",
+      "zh": "主题模式"
+    },
+    "themeModeAuto": {
+      "en": "Auto",
+      "zh": "自动"
+    },
+    "themeModeLight": {
+      "en": "Light",
+      "zh": "浅色"
+    },
+    "themeModeDark": {
+      "en": "Dark",
+      "zh": "深色"
+    },
+    "lightTheme": {
+      "en": "Light Theme",
+      "zh": "浅色主题"
+    },
+    "darkTheme": {
+      "en": "Dark Theme",
+      "zh": "深色主题"
     },
     "mailboxSplitSize": {
       "en": "Left list width in two-column mailbox view",

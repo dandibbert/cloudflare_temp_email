@@ -19,6 +19,8 @@
 
 ### Novos recursos
 
+- feat: |UI| Atualiza a barra superior, o rodapé e a estrutura da página com cabeçalho fixo, alternância rápida de tema e gaveta em tela cheia no celular com seletor de tema em três estados.
+- feat: |UI| Adiciona os modos de tema Automático, Claro e Escuro com 5 predefinições integradas claras e escuras nas configurações de Aparência.
 - feat: |E-mail| Permitir que cada canal de contingência do Resend seja limitado a domínios específicos do remetente.
 - feat: |E-mail| Permite restringir o saldo inicial às caixas vinculadas e acompanhar a análise. A exclusão da caixa preserva a solicitação e desativa os envios.
 - feat: |E-mail| Salve e reutilize modelos de e-mail personalizados neste navegador, separados por caixa de correio (#790).
@@ -35,6 +37,10 @@
 
 ### Correções de erros
 
+- fix: |Frontend| Tentar carregar a folha de estilos principal novamente até três vezes sem recarregar a página.
+- fix: |Frontend| Exibir os nomes completos dos modos e temas predefinidos na página de aparência em telas estreitas.
+- fix: |Frontend| Alinhar o texto do aviso na página Sobre conforme a direção de leitura.
+- fix: |API| Retornar HTTP 400 quando o corpo da requisição contiver JSON inválido.
 - fix: |i18n| Exibir o chinês simplificado em primeiro lugar e o inglês em segundo nos menus de idiomas sem alterar a detecção do idioma do navegador.
 - fix: |Telegram| Ao bloquear ou desbloquear o bot, a mudança de status é confirmada sem enviar mensagens ao usuário, evitando erros e novas tentativas de entrega do webhook.
 - fix: |Reenvio de E-mails| Se um destino de `FORWARD_ADDRESS_LIST` falhar (por exemplo, por não estar verificado), o reenvio continua para os demais endereços.
