@@ -6,6 +6,7 @@ import {
   type UserSettings,
 } from '../store'
 import { h } from 'vue'
+import { Megaphone } from '@lucide/vue'
 import axios, { type AxiosResponse, type Method } from 'axios'
 import type { MessageApiInjection } from 'naive-ui/es/message/src/MessageProvider'
 import type { NotificationApiInjection } from 'naive-ui/es/notification/src/NotificationProvider'
@@ -24,6 +25,7 @@ export interface ApiFetchOptions {
   method?: Method
   body?: unknown
   timeout?: number
+  mailboxJwt?: string
   userJwt?: string
   showLoading?: boolean
   message?: MessageApiInjection
@@ -97,7 +99,7 @@ const apiFetch = async <T = unknown>(path: string, options: ApiFetchOptions = {}
     if (customAuthHeader) headers['x-custom-auth'] = customAuthHeader
     const adminAuthHeader = safeHeaderValue(adminAuth.value)
     if (adminAuthHeader) headers['x-admin-auth'] = adminAuthHeader
-    const authorizationHeader = safeBearerHeader(jwt.value)
+    const authorizationHeader = safeBearerHeader(options.mailboxJwt ?? jwt.value)
     if (authorizationHeader) headers['Authorization'] = authorizationHeader
 
     const initialResponse = await instance.request({
@@ -229,8 +231,13 @@ const getOpenSettings = async (
     ) {
       announcement.value = openSettings.value.announcement
       notification.info({
+        avatar: () => h(Megaphone, {
+          class: 'tw:box-border tw:size-7 tw:rounded-lg tw:bg-muted tw:p-1.5 tw:text-muted-foreground',
+        }),
         content: () =>
           h('div', {
+            class: 'tw:max-[768px]:max-h-[min(24dvh,6lh)] tw:min-[768px]:max-[1200px]:max-h-[2lh] tw:max-[1200px]:overflow-auto tw:[&_a]:text-brand',
+            tabindex: 0,
             innerHTML: sanitizeHtml(announcement.value),
           }),
       })

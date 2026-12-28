@@ -29,8 +29,8 @@ test('an expired account does not interrupt anonymous mailbox creation or Send M
   });
 
   await page.getByRole('button', { name: 'Create Email Address', exact: true }).click();
-  const form = page.locator('.n-tab-pane:visible form');
-  await form.locator('.n-input-group .n-input input').fill(`expireduser${Date.now()}`);
+  const form = page.getByTestId('register-form');
+  await form.getByTestId('register-address-name').locator('input').fill(`expireduser${Date.now()}`);
   const created = page.waitForResponse('**/api/new_address');
   await form.getByRole('button', { name: 'Create Email Address', exact: true }).click();
   const mailbox = await (await created).json();
@@ -48,6 +48,65 @@ test('an expired account does not interrupt anonymous mailbox creation or Send M
   }
 });
 
+test('mobile mailbox shows both empty folders and the full settings tab', async ({ page, request }) => {
+  const mailbox = await createTestAddress(request, 'mobile');
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${FRONTEND_URL}/en/?jwt=${mailbox.jwt}`);
+    await expect(page.getByText('Your inbox is empty', { exact: true })).toBeVisible();
+    const tabs = page.locator('.n-tabs-tab');
+    await expect(tabs.getByText('Mailbox Settings', { exact: true })).toBeInViewport({ ratio: 1 });
+    await tabs.getByText('Sent', { exact: true }).click();
+    await expect(page.getByText('No sent emails', { exact: true })).toBeVisible();
+  } finally {
+    await deleteAddress(request, mailbox.jwt);
+  }
+});
+
+test('deleting a mailbox removes only its cached address even when IDs match', async ({ page, request }) => {
+  const mailbox = await createTestAddress(request, 'deleted');
+  const other = await sign({ address: 'kept@test.example.com', address_id: mailbox.address_id }, 'e2e-test-secret-key', 'HS256');
+  await page.addInitScript(cache => {
+    if (!localStorage.getItem('LocalAddressCache')) {
+      localStorage.setItem('LocalAddressCache', JSON.stringify(cache));
+    }
+  }, [mailbox.jwt, other]);
+  await page.goto(`${FRONTEND_URL}/en/?jwt=${mailbox.jwt}`);
+  await page.locator('.n-tabs-tab').getByText('Mailbox Settings', { exact: true }).click();
+  await page.getByRole('button', { name: 'Delete Mailbox', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete Mailbox', exact: true }).click();
+  await expect(page.getByTestId('login-form')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('LocalAddressCache') || '[]'))).toEqual([other]);
+});
+
+test('mailbox deletion requires fresh confirmation after another tab switches mailboxes', async ({ page, request }) => {
+  const first = await createTestAddress(request, 'first');
+  const second = await createTestAddress(request, 'second');
+  try {
+    await page.goto(`${FRONTEND_URL}/en/?jwt=${first.jwt}`);
+    await page.locator('.n-tabs-tab').getByText('Mailbox Settings', { exact: true }).click();
+    await page.getByRole('button', { name: 'Delete Mailbox', exact: true }).click();
+
+    const other = await page.context().newPage();
+    await other.goto(`${FRONTEND_URL}/en/?jwt=${second.jwt}`);
+    await expect(other.locator('.address-select')).toContainText(second.address);
+    const deletions: string[] = [];
+    await page.route('**/api/delete_address', route => {
+      deletions.push(route.request().method());
+      return route.fulfill({ status: 409 });
+    });
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete Mailbox', exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    expect(deletions).toEqual([]);
+    await expect(page.locator('.address-select')).toContainText(second.address);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('LocalAddressCache') || '[]')))
+      .toEqual([first.jwt, second.jwt]);
+  } finally {
+    await deleteAddress(request, first.jwt);
+    await deleteAddress(request, second.jwt);
+  }
+});
+
 for (const mode of ['default', 'password-only', 'password-disabled']) {
   test(`mailbox creation and password controls: ${mode}`, async ({ page, request }, testInfo) => {
     const headers = mode === 'default' ? {} : { 'x-test-address-password-mode': mode };
@@ -57,8 +116,8 @@ for (const mode of ['default', 'password-only', 'password-disabled']) {
       await page.setExtraHTTPHeaders(headers);
       await page.goto(`${FRONTEND_URL}/en/`);
       await page.getByRole('button', { name: 'Create Email Address', exact: true }).click();
-      const form = page.locator('.n-tab-pane:visible form');
-      await form.locator('.n-input-group .n-input input').fill(`passwordui${Date.now()}`);
+      const form = page.getByTestId('register-form');
+      await form.getByTestId('register-address-name').locator('input').fill(`passwordui${Date.now()}`);
       const createdResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/new_address');
       await form.getByRole('button', { name: 'Create Email Address', exact: true }).click();
       const created = await createdResponse;
@@ -168,22 +227,26 @@ test('mailbox creation requires a fresh Turnstile token after a failed attempt',
   await page.goto(`${FRONTEND_URL}/en/`);
   const create = page.getByRole('button', { name: 'Create Email Address', exact: true });
   await create.click();
-  const form = page.locator('.n-tab-pane:visible form');
+  const form = page.getByTestId('register-form');
   const name = `retry${Date.now()}`;
-  const input = form.locator('.n-input-group .n-input input');
+  const input = form.getByTestId('register-address-name').locator('input');
   await input.fill(name);
-  await form.locator('.n-input-group .n-select').click();
+  await form.getByTestId('register-domain-select').getByRole('combobox').click();
   await page.getByText('manual.example.com', { exact: true }).click();
   const verify = page.getByRole('button', { name: 'Verify (test)' });
   await expect(create).toBeDisabled();
   await verify.click();
+  await expect(create).toBeEnabled();
+  await form.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(create).toBeDisabled();
+  await verify.click();
   const first = page.waitForRequest('**/api/new_address');
   await create.click();
-  expect((await first).postDataJSON().cf_token).toBe('token-1');
+  expect((await first).postDataJSON().cf_token).toBe('token-2');
   await expect(page.getByText(/Address unavailable/)).toBeVisible();
   await expect(create).toBeDisabled();
   await expect(input).toHaveValue(name);
-  await expect(form.locator('.n-input-group .n-select')).toContainText('manual.example.com');
+  await expect(form.getByTestId('register-domain-select').getByRole('combobox')).toContainText('manual.example.com');
   await verify.click();
   await expect(create).toBeEnabled();
   const retry = page.waitForResponse('**/api/new_address');
@@ -192,7 +255,7 @@ test('mailbox creation requires a fresh Turnstile token after a failed attempt',
   expect(response.ok()).toBeTruthy();
   const { jwt } = await response.json();
   try {
-    expect(response.request().postDataJSON()).toMatchObject({ name, domain: 'manual.example.com', cf_token: 'token-2' });
+    expect(response.request().postDataJSON()).toMatchObject({ name, domain: 'manual.example.com', cf_token: 'token-3' });
   } finally {
     await deleteAddress(request, jwt);
   }
@@ -292,7 +355,7 @@ test('renewal updates the current JWT; expired cached sessions require login', a
     await expect(page.getByText('Mail address credential is invalid or account not exist, it may be network connection issue, please try again later.', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('jwt'))).toBe(expiredPasswordToken);
     expect(await readCache()).toEqual([mailbox.jwt, passwordToken, other.jwt, expiredPasswordToken, renewedToken]);
-    const form = page.locator('.n-form:visible').first();
+    const form = page.getByTestId('login-form');
     await form.locator('input').first().fill(mailbox.address);
     await form.locator('input[type="password"]').fill(password);
     await form.getByRole('button', { name: 'Log In to Mailbox', exact: true }).click();

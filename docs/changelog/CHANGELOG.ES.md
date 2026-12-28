@@ -19,6 +19,7 @@
 
 ### Novedades
 
+- feat: |UI| Renueva las vistas de entrada (Inicio de sesión, Barra de direcciones, Canje y Acerca de) con tarjetas adaptadas al tema, mejor espaciado y modales responsivos.
 - feat: |UI| Renueva la barra superior, el pie de página y la estructura principal con cabecera fija, cambio rápido de tema y cajón de pantalla completa en móvil con selector de tema de tres estados.
 - feat: |UI| Añade los modos de tema Automático, Claro y Oscuro junto con 5 temas predefinidos claros y oscuros en la configuración de Apariencia.
 - feat: |Correo| Permitir que cada canal de respaldo de Resend se limite a determinados dominios del remitente.
@@ -37,6 +38,10 @@
 
 ### Correcciones de errores
 
+- fix: |Frontend| Mostrar las carpetas vacías y la pestaña completa de ajustes del buzón en móviles. Quitar los buzones eliminados de la lista local.
+- fix: |Frontend| Mostrar el nombre del buzón y el dominio en la misma línea si hay espacio, centrar Turnstile y mover el botón de actualización a la esquina superior derecha.
+- fix: |Frontend| Volver al formulario de inicio de sesión cuando ya no se pueda crear un buzón y conservar la selección del teclado al pasar el cursor sobre opciones deshabilitadas.
+- fix: |Frontend| Conservar la URL de destino al reintentar la carga diferida de una página.
 - fix: |Frontend| Reintentar la carga de la hoja de estilos principal hasta tres veces sin recargar la página.
 - fix: |Frontend| Mostrar completos los nombres de los modos y temas predefinidos en la página de apariencia en pantallas estrechas.
 - fix: |Frontend| Alinear el texto del anuncio en la página «Acerca de» según el sentido de lectura.
@@ -45,8 +50,9 @@
 - fix: |Telegram| Al bloquear o desbloquear el bot, se confirma el cambio de estado sin enviar mensajes al usuario para evitar errores y reintentos del webhook.
 - fix: |Reenvío de correos| Si falla un destino de `FORWARD_ADDRESS_LIST` (por ejemplo, porque no está verificado), se sigue reenviando a las demás direcciones.
 - fix: |Frontend| Evita que el aviso del sitio tape el menú de idiomas.
+- fix: |Frontend| Los anuncios del sitio con el icono de megáfono gris aparecen abajo en móviles y arriba a la derecha en tabletas y ordenadores.
 - fix: |Frontend| Los textos de enlaces y las URL largas que extrae la IA se ajustan a varias líneas al leer correos en el móvil.
-- fix: |Frontend| Si un módulo de la interfaz no se carga tras el despliegue, se vuelve a cargar la página actual a los 1, 3 y 8 segundos del primer fallo, hasta tres veces por minuto.
+- fix: |Frontend| Si un módulo de la interfaz no se carga tras el despliegue, se reintenta la carga a los 1, 3 y 8 segundos del primer fallo, hasta tres veces por minuto.
 - fix: |Frontend| Cloudflare Pages devuelve HTTP 404 para los archivos que no existen en `/assets/`.
 - fix: |Administración| Evita solicitudes duplicadas al cambiar de tipo o buscar códigos de canje a partir de la segunda página.
 - fix: |Correo| Registrar el motivo por el que `/user_api/verify_code` rechaza una solicitud con HTTP 400.

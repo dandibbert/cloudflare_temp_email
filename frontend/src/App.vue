@@ -149,7 +149,10 @@ onMounted(async () => {
   >
     <n-global-style />
     <n-spin description="loading..." :show="loading">
-      <n-notification-provider container-style="margin-top: 60px; z-index: 1999;">
+      <n-notification-provider
+        :placement="isMobile ? 'bottom' : 'top-right'"
+        :container-style="isMobile ? 'margin-bottom: env(safe-area-inset-bottom); z-index: 1999;' : 'margin-top: 60px; z-index: 1999;'"
+      >
         <n-message-provider container-style="margin-top: 20px;">
           <div class="tw:min-h-screen tw:flex tw:flex-col tw:bg-background tw:text-foreground">
             <Header />

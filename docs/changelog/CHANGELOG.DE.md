@@ -19,6 +19,7 @@
 
 ### Neue Funktionen
 
+- feat: |UI| Überarbeitet die Einstiegsansichten (Anmeldung, Adressleiste, Einlösen, Über) mit themenbewussten Karten, saubereren Abständen und responsiven Dialogen.
 - feat: |UI| Überarbeitet Kopfzeile, Fußzeile und Seitenrahmen mit fixierter Navigationsleiste, schnellem Hell/Dunkel-Umschalter und Vollbild-Navigations-Drawer mit dreistufiger Themenauswahl auf Mobilgeräten.
 - feat: |UI| Fügt in den Darstellungseinstellungen die drei Themenmodi Automatisch, Hell und Dunkel sowie 5 integrierte helle und dunkle Farbschemata hinzu.
 - feat: |E-Mail| Für jeden Resend-Ersatzeintrag lassen sich Absenderdomains festlegen.
@@ -37,6 +38,10 @@
 
 ### Fehlerbehebungen
 
+- fix: |Frontend| Auf Mobilgeräten leere Ordner kennzeichnen und den Tab für die Postfacheinstellungen vollständig anzeigen. Gelöschte Postfächer aus der lokalen Liste entfernen.
+- fix: |Frontend| Bei genügend Platz Postfachname und Domain nebeneinander anzeigen, Turnstile zentrieren und die Schaltfläche zum Aktualisieren oben rechts platzieren.
+- fix: |Frontend| Zum Anmeldeformular zurückkehren, wenn kein Postfach mehr erstellt werden kann, und die Tastaturauswahl beim Überfahren deaktivierter Optionen beibehalten.
+- fix: |Frontend| Bei einem erneuten Ladeversuch nach fehlgeschlagenem Nachladen einer Seite bleibt die Ziel-URL erhalten.
 - fix: |Frontend| Das Haupt-Stylesheet bei einem Fehler bis zu dreimal erneut laden, ohne die Seite neu zu laden.
 - fix: |Frontend| In den Darstellungseinstellungen werden die Namen der Anzeigemodi und Designvorlagen auf schmalen Bildschirmen vollständig angezeigt.
 - fix: |Frontend| Den Ankündigungstext auf der Infoseite an der Leserichtung ausrichten.
@@ -45,8 +50,9 @@
 - fix: |Telegram| Beim Blockieren oder Entsperren des Bots werden Statusänderungen ohne Nachricht an den Nutzer bestätigt. Das verhindert Webhook-Fehler und erneute Zustellversuche.
 - fix: |E-Mail-Weiterleitung| Schlägt ein Ziel in `FORWARD_ADDRESS_LIST` fehl (etwa weil es nicht verifiziert ist), wird weiterhin an die übrigen Adressen weitergeleitet.
 - fix: |Frontend| Die Sprachauswahl bleibt auch bei eingeblendeter Website-Mitteilung bedienbar.
+- fix: |Frontend| Website-Ankündigungen mit grauem Megafon erscheinen auf Smartphones unten und auf Tablets und Desktops oben rechts.
 - fix: |Frontend| Lange, von der KI extrahierte Linktexte und URLs werden in der mobilen Mailansicht umgebrochen.
-- fix: |Frontend| Wenn ein Frontend-Modul nach der Bereitstellung nicht geladen werden kann, wird die aktuelle Seite 1, 3 und 8 Sekunden nach dem ersten Fehler neu geladen, höchstens dreimal pro Minute.
+- fix: |Frontend| Wenn ein Frontend-Modul nach der Bereitstellung nicht geladen werden kann, wird der Ladevorgang 1, 3 und 8 Sekunden nach dem ersten Fehler erneut versucht, höchstens dreimal pro Minute.
 - fix: |Frontend| Cloudflare Pages gibt für fehlende Dateien unter `/assets/` HTTP 404 zurück.
 - fix: |Verwaltung| Ab der zweiten Seite der Einlösecodes lösen Typwechsel und Suchen keine doppelten Anfragen mehr aus.
 - fix: |E-Mail| Protokollieren, warum `/user_api/verify_code` eine Anfrage mit HTTP 400 ablehnt.

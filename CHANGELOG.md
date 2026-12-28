@@ -19,6 +19,7 @@
 
 ### Features
 
+- feat: |UI| Refresh entry views (Login, Address Bar, Redeem, About) with theme-aware cards, cleaner spacing, and responsive modals.
 - feat: |UI| Refresh top navigation bar, footer, and page shell with sticky header, quick theme toggle, and fullscreen mobile drawer with tri-state theme switcher.
 - feat: |UI| Add Auto/Light/Dark theme modes with 5 built-in light and dark presets in Appearance settings.
 - feat: |Email| Allow each Resend fallback to be limited to specific sender domains.
@@ -37,6 +38,10 @@
 
 ### Bug Fixes
 
+- fix: |Frontend| Show empty folders and keep Mailbox Settings visible on mobile. Remove deleted mailboxes from the local list.
+- fix: |Frontend| Keep the mailbox name and domain together when space allows, center Turnstile and move Refresh to the top right.
+- fix: |Frontend| Return to sign-in when mailbox creation becomes unavailable and keep keyboard selection when hovering over disabled options.
+- fix: |Frontend| Keep the destination URL when retrying a failed lazy-loaded page.
 - fix: |Frontend| Retry loading the main stylesheet up to three times without reloading the page.
 - fix: |Frontend| Show full theme mode and preset names on narrow screens in Appearance.
 - fix: |Frontend| Align announcement text on the About page with the reading direction.
@@ -45,8 +50,9 @@
 - fix: |Telegram| Acknowledge bot status updates without replying when users block or unblock the bot, preventing failed webhook deliveries and retries.
 - fix: |Mail Forwarding| Keep forwarding to the remaining `FORWARD_ADDRESS_LIST` addresses when one destination fails, for example because it is not verified.
 - fix: |Frontend| Keep the language menu accessible while a site announcement is open.
+- fix: |Frontend| Show site announcements with a muted megaphone at the bottom on phones and at the top right on tablets and desktops.
 - fix: |Frontend| Wrap long AI-extracted link labels and URLs in the mobile mail reader.
-- fix: |Frontend| If a frontend module fails to load after deployment, retry by reloading the current page after 1, 3 and 8 seconds, up to three times per minute.
+- fix: |Frontend| If a frontend module fails to load after deployment, retry after 1, 3 and 8 seconds, up to three times per minute.
 - fix: |Frontend| Return HTTP 404 for missing files under `/assets/` on Cloudflare Pages.
 - fix: |Admin| Avoid duplicate requests when changing the redemption code type or searching from a later page.
 - fix: |Email| Log why `/user_api/verify_code` rejects a request with HTTP 400.

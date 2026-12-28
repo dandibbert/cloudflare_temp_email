@@ -19,6 +19,7 @@
 
 ### Fonctionnalités
 
+- feat: |UI| Modernise les vues d’entrée (Connexion, Barre d’adresse, Échange de code et À propos) avec des cartes adaptées au thème, un espacement soigné et des modales responsives.
 - feat: |UI| Modernise la barre supérieure, le pied de page et la structure avec en-tête fixe, bascule rapide du thème et tiroir plein écran sur mobile avec sélecteur de thème à trois états.
 - feat: |UI| Ajoute les modes de thème Automatique, Clair et Sombre ainsi que 5 thèmes prédéfinis clairs et sombres dans les paramètres d’Apparence.
 - feat: |E-mail| Permettre de limiter chaque relais Resend de secours à certains domaines d’expédition.
@@ -37,6 +38,10 @@
 
 ### Corrections des bugs
 
+- fix: |Interface| Sur mobile, signaler les dossiers vides et afficher en entier l’onglet des paramètres de la boîte. Retirer les boîtes supprimées de la liste locale.
+- fix: |Interface| Afficher le nom de la boîte et le domaine sur la même ligne si possible, centrer Turnstile et placer le bouton d’actualisation en haut à droite.
+- fix: |Interface| Revenir au formulaire de connexion lorsque la création de boîte mail devient indisponible et conserver la sélection au clavier au survol des options désactivées.
+- fix: |Interface| Conserver l’URL de destination lors d’une nouvelle tentative après l’échec du chargement différé d’une page.
 - fix: |Interface| Réessayer de charger la feuille de style principale jusqu’à trois fois sans recharger la page.
 - fix: |Interface| Afficher en entier les noms des modes et des thèmes prédéfinis sur les écrans étroits dans les paramètres d’apparence.
 - fix: |Interface| Aligner le texte de l’annonce sur la page « À propos » selon le sens de lecture.
@@ -45,8 +50,9 @@
 - fix: |Telegram| Lors du blocage ou du déblocage du bot, le changement de statut est confirmé sans envoyer de message à l’utilisateur afin d’éviter les erreurs et les nouvelles tentatives de livraison du webhook.
 - fix: |Transmission des courriels| Si une destination de `FORWARD_ADDRESS_LIST` échoue (par exemple parce qu’elle n’est pas vérifiée), le transfert continue vers les autres adresses.
 - fix: |Interface| Le menu des langues reste accessible lorsqu’une annonce du site est affichée.
+- fix: |Interface| Les annonces du site avec un mégaphone gris s’affichent en bas sur mobile et en haut à droite sur tablette et ordinateur.
 - fix: |Interface| Les longs libellés de liens et les URL extraits par l’IA passent à la ligne dans la vue mobile des messages.
-- fix: |Interface| Si un module de l’interface ne se charge pas après le déploiement, la page est rechargée 1, 3 et 8 secondes après le premier échec, au maximum trois fois par minute.
+- fix: |Interface| Si un module de l’interface ne se charge pas après le déploiement, le chargement est relancé 1, 3 et 8 secondes après le premier échec, au maximum trois fois par minute.
 - fix: |Interface| Cloudflare Pages renvoie le code HTTP 404 pour les fichiers introuvables sous `/assets/`.
 - fix: |Administration| Évite les requêtes en double lors d’un changement de type ou d’une recherche de codes d’échange à partir de la deuxième page.
 - fix: |E-mail| Journaliser le motif du rejet d’une requête par `/user_api/verify_code` avec le statut HTTP 400.

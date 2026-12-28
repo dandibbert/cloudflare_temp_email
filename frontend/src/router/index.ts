@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from 'vue-router'
 import Index from '../views/Index.vue'
 import i18n, { ensureLocaleLoaded } from '../i18n'
 import { useGlobalState } from '../store'
@@ -22,14 +22,29 @@ const router = createRouter({
       component: Index,
     },
     {
+      path: '/login',
+      alias: '/:lang/login',
+      component: () => import('../views/LoginPage.vue'),
+    },
+    {
       path: '/user',
       alias: '/:lang/user',
       component: () => import('../views/User.vue'),
     },
     {
+      path: '/user/login',
+      alias: '/:lang/user/login',
+      component: () => import('../views/UserLoginPage.vue'),
+    },
+    {
       path: '/redeem',
       alias: '/:lang/redeem',
       component: () => import('../views/Redeem.vue'),
+    },
+    {
+      path: '/support',
+      alias: '/:lang/support',
+      component: () => import('../views/Support.vue'),
     },
     {
       path: '/user/oauth2/callback',
@@ -40,6 +55,11 @@ const router = createRouter({
       path: '/admin',
       alias: '/:lang/admin',
       component: () => import('../views/Admin.vue'),
+    },
+    {
+      path: '/admin/login',
+      alias: '/:lang/admin/login',
+      component: () => import('../views/AdminLoginPage.vue'),
     },
     {
       path: '/telegram_mail',
@@ -81,12 +101,26 @@ let isInitialNavigation = true
 let initialLocaleDeadline: number | null = null
 const timedOutLocales = new Set<SupportedLocale>()
 
+let pendingPath: string | undefined
+
+router.onError((error, to) => {
+  const fullPath = to.fullPath === pendingPath ? pendingPath : undefined
+  window.dispatchEvent(new CustomEvent('app:routeError', { detail: { error, fullPath } }))
+  console.error(error)
+})
+
 router.afterEach((_to, _from, failure) => {
   isInitialNavigation = false
-  if (!failure) window.dispatchEvent(new Event('app:routeReady'))
+  // Re-selecting the current page cancels navigation without running beforeEach.
+  if (!failure || isNavigationFailure(failure, NavigationFailureType.duplicated)) {
+    pendingPath = undefined
+    window.dispatchEvent(new Event('app:routeReady'))
+  }
 })
 
 router.beforeEach(async (to, _from, next) => {
+  pendingPath = to.fullPath
+  window.dispatchEvent(new Event('app:routeStart'))
   const navigationSeq = ++localeNavigationSeq
   const routeLocale = resolveSupportedLocale(to.path.split('/')[1])
   const resolvedLocale = routeLocale || DEFAULT_LOCALE
