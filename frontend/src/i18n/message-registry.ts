@@ -3595,6 +3595,10 @@ export const MESSAGE_REGISTRY = {
     }
   },
   "components.ui": {
+    "clear": {
+      "en": "Clear",
+      "zh": "清除"
+    },
     "close": {
       "en": "Close",
       "zh": "关闭"

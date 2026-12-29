@@ -956,6 +956,7 @@ export const ptBRMessages = {
   "views.Redeem.viewResult": "Ver resultado do resgate",
   "views.Redeem.userEmailPlaceholder": "Digite o e-mail da conta",
 
+  "components.ui.clear": "Limpar",
   "components.ui.close": "Fechar",
   "components.ui.dismiss": "Dispensar",
   "components.ui.showPassword": "Mostrar senha",
