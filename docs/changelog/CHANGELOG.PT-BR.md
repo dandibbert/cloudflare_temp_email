@@ -19,6 +19,10 @@
 
 ### Novos recursos
 
+- feat: |Interface| Abra a página Aparência pela barra superior ou pelo menu do celular. O botão de tema alterna entre os modos automático, claro e escuro.
+- feat: |Interface| Modernização do layout do Painel Administrativo com barra lateral agrupada no desktop e menu móvel, atualizando Estatísticas, Caixas de Entrada, Criação/Criação em lote, E-mails/Enviados/Escrever e Controle de Acesso de Remetentes com cartões, diálogos e barras de pesquisa adaptados ao tema.
+- feat: |UI| Modernização das páginas do Centro do Usuário (Gerenciamento de endereços, Caixa/Enviados/Compor do usuário, Configurações e diálogos Passkey, Vincular endereço e callback OAuth2) com cartões, diálogos e barras de busca adaptados ao tema.
+- feat: |UI| Modernização das páginas da caixa postal (Compor e-mail, Configurações da caixa, Web Push, Resposta automática, Anexos S3, Endereços locais e Modo simples) com cartões, diálogos e controles adaptados ao tema.
 - feat: |UI| Modernização dos componentes principais de e-mail (Caixa de entrada, Enviados, resumo, leitor e seletor de endereços) com barras de ferramentas, painéis divididos e diálogos adaptados ao tema.
 - feat: |UI| Atualiza as telas de entrada (Login, Barra de endereço, Resgate e Sobre) com cartões adaptados ao tema, espaçamento aprimorado e modais responsivos.
 - feat: |UI| Atualiza a barra superior, o rodapé e a estrutura da página com cabeçalho fixo, alternância rápida de tema e gaveta em tela cheia no celular com seletor de tema em três estados.
@@ -39,7 +43,15 @@
 
 ### Correções de erros
 
-- fix: |Frontend| Indicar pastas vazias e mostrar a aba completa de configurações da caixa de e-mail no celular. Remover as caixas excluídas da lista local.
+- fix: |Frontend| Abrir as mensagens recebidas e enviadas logo abaixo da barra superior do site em dispositivos móveis.
+- fix: |Frontend| Evitar que o selo do painel administrativo seja cortado em telas estreitas.
+- fix: |Frontend| Traduzir os nomes dos temas, substituir a aba Sobre duplicada pela página de suporte e redirecionar `/admin` para `/admin-portal` para evitar conflitos com a API.
+- fix: |Frontend| Evitar o corte dos números de página ao redimensionar a janela e inverter as setas de paginação em layouts da direita para a esquerda.
+- fix: |Frontend| Permitir a rolagem da página sobre os gráficos de estatísticas do painel administrativo, mantendo o zoom com Ctrl + roda do mouse.
+- fix: |Frontend| Fixar as setas de paginação em uma única linha, usar toda a largura abaixo do ícone de avisos e remover o botão flutuante de voltar ao topo.
+- fix: |Frontend| Exibir os detalhes e as ações das chaves de acesso sem rolagem horizontal em telas estreitas.
+- fix: |Frontend| Exibir títulos longos de caixas de diálogo em várias linhas sem cortá-los em telas estreitas.
+- fix: |Frontend| Indicar pastas vazias e mostrar a aba completa de configurações da caixa de e-mail mesmo em telas de 320 px. Remover as caixas excluídas da lista local.
 - fix: |Frontend| Exibir o nome da caixa de e-mail e o domínio na mesma linha quando houver espaço, centralizar o Turnstile e mover o botão de atualização para o canto superior direito.
 - fix: |Frontend| Voltar ao formulário de login quando não for mais possível criar uma caixa de e-mail e manter a seleção do teclado ao passar o cursor sobre opções desativadas.
 - fix: |Frontend| Manter a URL de destino ao tentar novamente após uma falha no carregamento sob demanda de uma página.

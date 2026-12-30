@@ -42,6 +42,11 @@ const router = createRouter({
       component: () => import('../views/Redeem.vue'),
     },
     {
+      path: '/appearance',
+      alias: '/:lang/appearance',
+      component: () => import('../views/common/Appearance.vue'),
+    },
+    {
       path: '/support',
       alias: '/:lang/support',
       component: () => import('../views/Support.vue'),
@@ -53,12 +58,17 @@ const router = createRouter({
     },
     {
       path: '/admin',
-      alias: '/:lang/admin',
+      alias: ['/:lang/admin', '/admin/login', '/:lang/admin/login'],
+      redirect: to => to.path.replace(/\/admin(?=\/|$)/i, '/admin-portal'),
+    },
+    {
+      path: '/admin-portal',
+      alias: '/:lang/admin-portal',
       component: () => import('../views/Admin.vue'),
     },
     {
-      path: '/admin/login',
-      alias: '/:lang/admin/login',
+      path: '/admin-portal/login',
+      alias: '/:lang/admin-portal/login',
       component: () => import('../views/AdminLoginPage.vue'),
     },
     {

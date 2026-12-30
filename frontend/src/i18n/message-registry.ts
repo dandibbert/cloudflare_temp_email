@@ -513,10 +513,6 @@ export const MESSAGE_REGISTRY = {
   },
   "views.Index": {
     missingMail: { zh: "当前邮箱中未找到这封邮件。请切换到收件邮箱，或检查邮件是否已删除。", en: "Message not found in this mailbox. Switch to the receiving mailbox or check whether the message was deleted." },
-    "about": {
-      "en": "About",
-      "zh": "关于"
-    },
     "mailboxSettings": {
       "en": "Mailbox Settings",
       "zh": "邮箱设置"
@@ -651,13 +647,15 @@ export const MESSAGE_REGISTRY = {
       "en": "Light",
       "zh": "浅色"
     },
+    "theme": { "en": "Theme", "zh": "主题" },
+    "support": { "en": "Support", "zh": "支持" },
     "themeAuto": {
       "en": "Auto",
       "zh": "自动"
     },
     "aboutAndSupport": {
       "en": "About & Support",
-      "zh": "关于与支持"
+      "zh": "关于和支持"
     },
     "menu": {
       "en": "Menu",
@@ -734,6 +732,18 @@ export const MESSAGE_REGISTRY = {
     "database": {
       "en": "Database",
       "zh": "数据库"
+    },
+    "groupExtensions": {
+      "en": "Extensions & Analytics",
+      "zh": "扩展与统计"
+    },
+    "groupMails": {
+      "en": "Mail Management",
+      "zh": "邮件管理"
+    },
+    "groupSystem": {
+      "en": "System & Security",
+      "zh": "系统与安全"
     },
     "ipBlacklistSettings": {
       "en": "IP Blacklist",
@@ -2883,6 +2893,16 @@ export const MESSAGE_REGISTRY = {
       "en": "Dark Theme",
       "zh": "深色主题"
     },
+    "emerald-light": { "en": "Emerald", "zh": "翡翠绿" },
+    "monochrome-light": { "en": "Minimal", "zh": "极简" },
+    "apple-light": { "en": "Apple Blue", "zh": "苹果蓝" },
+    "indigo-light": { "en": "Indigo", "zh": "靛蓝" },
+    "amber-light": { "en": "Amber", "zh": "琥珀色" },
+    "emerald-dark": { "en": "Supabase Emerald", "zh": "Supabase 翡翠绿" },
+    "monochrome-dark": { "en": "Minimal Dark", "zh": "极简深色" },
+    "apple-dark": { "en": "Apple Graphite", "zh": "苹果石墨灰" },
+    "indigo-dark": { "en": "Obsidian Indigo", "zh": "黑曜靛蓝" },
+    "amber-dark": { "en": "Warm Amber", "zh": "暖琥珀色" },
     "mailboxSplitSize": {
       "en": "Left list width in two-column mailbox view",
       "zh": "邮箱双栏视图左侧列表宽度占比"
@@ -3614,6 +3634,30 @@ export const MESSAGE_REGISTRY = {
     "hidePassword": {
       "en": "Hide password",
       "zh": "隐藏密码"
+    },
+    "page": {
+      "en": "page",
+      "zh": "页"
+    },
+    "pageSize": {
+      "en": "Page size",
+      "zh": "每页条数"
+    },
+    "previousPage": {
+      "en": "Previous page",
+      "zh": "上一页"
+    },
+    "nextPage": {
+      "en": "Next page",
+      "zh": "下一页"
+    },
+    "selectAll": {
+      "en": "Select all",
+      "zh": "全选"
+    },
+    "selectRow": {
+      "en": "Select row",
+      "zh": "选择此行"
     }
   }
 } as const

@@ -19,6 +19,10 @@
 
 ### Fonctionnalités
 
+- feat: |Interface| Ouvrez la page Apparence depuis la barre supérieure ou le menu mobile. Le bouton de thème alterne entre les modes automatique, clair et sombre.
+- feat: |Interface| Modernisation de la mise en page de la console d'administration avec une barre latérale groupée sur bureau et un menu mobile, et refonte des pages Statistiques, Boîtes mail, Création/Création par lot, E-mails/Envoyés/Rédiger et Accès expéditeur avec des cartes, boîtes de dialogue et barres de recherche adaptées au thème.
+- feat: |UI| Modernisation des pages du centre utilisateur (Gestion des adresses, Boîte/Envoyés/Rédaction utilisateur, Paramètres et dialogues Passkey, Liaison d’adresse et retour OAuth2) avec des cartes, boîtes de dialogue et barres de recherche adaptées au thème.
+- feat: |UI| Modernisation des pages de boîte aux lettres (Rédaction d’e-mail, Paramètres du compte, Web Push, Réponse automatique, Pièces jointes S3, Adresses locales et Mode simplifié) avec des cartes, boîtes de dialogue et contrôles adaptés au thème.
 - feat: |UI| Modernisation des composants principaux de messagerie (boîte de réception, envoyés, résumé, lecteur et sélecteur d’adresse) avec barres d’outils, panneaux scindés et boîtes de dialogue adaptés au thème.
 - feat: |UI| Modernise les vues d’entrée (Connexion, Barre d’adresse, Échange de code et À propos) avec des cartes adaptées au thème, un espacement soigné et des modales responsives.
 - feat: |UI| Modernise la barre supérieure, le pied de page et la structure avec en-tête fixe, bascule rapide du thème et tiroir plein écran sur mobile avec sélecteur de thème à trois états.
@@ -39,7 +43,15 @@
 
 ### Corrections des bugs
 
-- fix: |Interface| Sur mobile, signaler les dossiers vides et afficher en entier l’onglet des paramètres de la boîte. Retirer les boîtes supprimées de la liste locale.
+- fix: |Interface| Sur mobile, ouvrir les messages reçus et envoyés juste sous la barre supérieure du site.
+- fix: |Interface| Éviter la troncature du badge de la console d’administration sur les écrans étroits.
+- fix: |Interface| Traduire les noms des thèmes, remplacer l’onglet « À propos » en double par la page d’aide et rediriger `/admin` vers `/admin-portal` pour éviter les conflits avec les routes de l’API.
+- fix: |Interface| Éviter la coupure des numéros de page au redimensionnement et inverser les flèches de pagination dans les interfaces de droite à gauche.
+- fix: |Interface| Permettre le défilement de la page sur les graphiques des statistiques d’administration tout en conservant le zoom avec Ctrl + molette.
+- fix: |Interface| Fixer les flèches de pagination sur une seule ligne, utiliser toute la largeur sous l’icône des annonces et retirer le bouton flottant de retour en haut.
+- fix: |Interface| Afficher les détails et les actions des clés d’accès sans défilement horizontal sur les écrans étroits.
+- fix: |Interface| Sur les écrans étroits, afficher les titres longs des boîtes de dialogue sur plusieurs lignes sans les tronquer.
+- fix: |Interface| Sur mobile, signaler les dossiers vides et afficher en entier l’onglet des paramètres de la boîte, même à 320 px de large. Retirer les boîtes supprimées de la liste locale.
 - fix: |Interface| Afficher le nom de la boîte et le domaine sur la même ligne si possible, centrer Turnstile et placer le bouton d’actualisation en haut à droite.
 - fix: |Interface| Revenir au formulaire de connexion lorsque la création de boîte mail devient indisponible et conserver la sélection au clavier au survol des options désactivées.
 - fix: |Interface| Conserver l’URL de destination lors d’une nouvelle tentative après l’échec du chargement différé d’une page.

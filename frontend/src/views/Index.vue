@@ -7,7 +7,10 @@ import { useGlobalState } from '../store'
 import { api } from '../api'
 import { useIsMobile } from '../utils/composables'
 import type { MailItem } from '../utils/email-parser'
-import { FullscreenExitOutlined } from '@vicons/material'
+import { Minimize2, Search } from '@lucide/vue'
+import UiAlert from '@/components/ui/UiAlert.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 
 import { useWebPush } from './index/useWebPush'
 import AddressBar from './index/AddressBar.vue';
@@ -15,13 +18,12 @@ import MailBox from '../components/MailBox.vue';
 import SendBox from '../components/SendBox.vue';
 import AutoReply from './index/AutoReply.vue';
 import AccountSettings from './index/AccountSettings.vue';
-import Appearance from './common/Appearance.vue';
 import Webhook from './index/Webhook.vue';
 import Attachment from './index/Attachment.vue';
-import About from './common/About.vue';
 import SimpleIndex from './index/SimpleIndex.vue';
 
 const { loading, settings, openSettings, indexTab, globalTabplacement, useSimpleIndex, inboxShowTotal } = useGlobalState()
+if (indexTab.value === 'appearance' || indexTab.value === 'about') indexTab.value = 'mailbox'
 const message = useMessage()
 const route = useRoute()
 const router = useRouter()
@@ -156,26 +158,26 @@ watch(() => route.query.mail_id, (mailId) => {
     <div v-else>
       <AddressBar />
       <n-tabs v-if="settings.address" type="card" v-model:value="indexTab" :placement="globalTabplacement"
-        :tab-style="isMobile ? { paddingInline: '10px' } : undefined">
+        :tab-style="isMobile ? { paddingInline: 'clamp(5px, 10vw - 27px, 10px)' } : undefined">
         <template #prefix v-if="!isMobile">
-          <n-button @click="enterSimpleMode" tertiary size="small">
-            <template #icon>
-              <n-icon>
-                <FullscreenExitOutlined />
-              </n-icon>
-            </template>
-            {{ t('enterSimpleMode') }}
-          </n-button>
+          <UiButton variant="outline" size="sm" @click="enterSimpleMode">
+            <Minimize2 class="tw:h-3.5 tw:w-3.5 tw:shrink-0" />
+            <span>{{ t('enterSimpleMode') }}</span>
+          </UiButton>
         </template>
         <n-tab-pane name="mailbox" :tab="t('inbox')">
-          <div v-if="showMailIdQuery" style="margin-bottom: 10px;">
-            <n-input-group>
-              <n-input v-model:value="mailIdQuery" />
-              <n-button @click="queryMail" type="primary" tertiary>
+          <div v-if="showMailIdQuery" class="tw:mb-3 tw:space-y-2">
+            <div class="tw:flex tw:items-center tw:gap-2">
+              <UiInput v-model="mailIdQuery" size="sm" clearable @enter="queryMail" class="tw:flex-1">
+                <template #prefix>
+                  <Search class="tw:h-3.5 tw:w-3.5" />
+                </template>
+              </UiInput>
+              <UiButton variant="brand" size="sm" @click="queryMail">
                 {{ t('query') }}
-              </n-button>
-            </n-input-group>
-            <n-text v-if="missingMail" type="warning">{{ t('missingMail') }}</n-text>
+              </UiButton>
+            </div>
+            <UiAlert v-if="missingMail" variant="warning">{{ t('missingMail') }}</UiAlert>
           </div>
           <MailBox :key="`${mailBoxKey}:${inboxShowTotal}`" :showEMailTo="false" :showReply="openSettings.enableSendMail" :showSaveS3="openSettings.isS3Enabled"
             :saveToS3="saveToS3" :enableUserDeleteEmail="openSettings.enableUserDeleteEmail"
@@ -193,9 +195,6 @@ watch(() => route.query.mail_id, (mailId) => {
         <n-tab-pane name="accountSettings" :tab="t('mailboxSettings')">
           <AccountSettings />
         </n-tab-pane>
-        <n-tab-pane name="appearance" :tab="t('appearance')">
-          <Appearance :showUseSimpleIndex="true" />
-        </n-tab-pane>
         <n-tab-pane v-if="openSettings.enableAutoReply" name="auto_reply" :tab="t('auto_reply')">
           <AutoReply />
         </n-tab-pane>
@@ -204,9 +203,6 @@ watch(() => route.query.mail_id, (mailId) => {
         </n-tab-pane>
         <n-tab-pane v-if="openSettings.isS3Enabled" name="s3_attachment" :tab="t('s3Attachment')">
           <Attachment />
-        </n-tab-pane>
-        <n-tab-pane v-if="openSettings.enableIndexAbout" name="about" :tab="t('about')">
-          <About />
         </n-tab-pane>
       </n-tabs>
     </div>

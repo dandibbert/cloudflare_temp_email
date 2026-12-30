@@ -19,6 +19,10 @@
 
 ### Novedades
 
+- feat: |Interfaz| Abre Apariencia desde la barra superior o el menú móvil. El botón de tema alterna entre los modos automático, claro y oscuro.
+- feat: |Interfaz| Se modernizó el diseño del panel de administración con una barra lateral agrupada en escritorio y un menú móvil, renovando Estadísticas, Buzones, Creación/Creación masiva, Correos/Enviados/Redactar y Control de acceso de remitentes con tarjetas, diálogos y barras de búsqueda adaptadas al tema.
+- feat: |UI| Modernización de las páginas del Centro de usuario (Gestión de direcciones, Bandeja/Enviados/Redactar del usuario, Configuración y diálogos de Passkey, Vincular dirección y retorno OAuth2) con tarjetas, diálogos y barras de búsqueda adaptadas al tema.
+- feat: |UI| Modernización de las páginas del buzón principal (Redactar correo, Configuración del buzón, Web Push, Respuesta automática, Adjuntos S3, Direcciones locales y Modo simple) con tarjetas, diálogos y controles adaptados al tema.
 - feat: |UI| Modernización de los componentes principales de correo (Bandeja de entrada, Enviados, resumen, visor y selector de direcciones) con barras de herramientas, paneles divididos y diálogos adaptados al tema.
 - feat: |UI| Renueva las vistas de entrada (Inicio de sesión, Barra de direcciones, Canje y Acerca de) con tarjetas adaptadas al tema, mejor espaciado y modales responsivos.
 - feat: |UI| Renueva la barra superior, el pie de página y la estructura principal con cabecera fija, cambio rápido de tema y cajón de pantalla completa en móvil con selector de tema de tres estados.
@@ -39,7 +43,15 @@
 
 ### Correcciones de errores
 
-- fix: |Frontend| Mostrar las carpetas vacías y la pestaña completa de ajustes del buzón en móviles. Quitar los buzones eliminados de la lista local.
+- fix: |Frontend| Abrir los mensajes recibidos y enviados justo debajo de la barra superior del sitio en dispositivos móviles.
+- fix: |Frontend| Evitar que se recorte la insignia de la consola de administración en pantallas estrechas.
+- fix: |Frontend| Traducir los nombres de los temas, sustituir la pestaña «Acerca de» duplicada por la página de soporte y redirigir `/admin` a `/admin-portal` para evitar conflictos con la API.
+- fix: |Frontend| Evitar que se corten los números de página al cambiar el tamaño de la ventana e invertir las flechas de paginación en diseños de derecha a izquierda.
+- fix: |Frontend| Permitir desplazar la página sobre los gráficos de estadísticas del panel de administración y mantener el zoom con Ctrl + rueda.
+- fix: |Frontend| Fijar las flechas de paginación en una sola fila, aprovechar todo el ancho bajo el icono de avisos y quitar el botón flotante para volver arriba.
+- fix: |Frontend| Mostrar los datos y las acciones de las llaves de acceso sin desplazamiento horizontal en pantallas estrechas.
+- fix: |Frontend| Mostrar los títulos largos de los diálogos en varias líneas sin recortarlos en pantallas estrechas.
+- fix: |Frontend| Mostrar las carpetas vacías y la pestaña completa de ajustes del buzón incluso en pantallas de 320 px. Quitar los buzones eliminados de la lista local.
 - fix: |Frontend| Mostrar el nombre del buzón y el dominio en la misma línea si hay espacio, centrar Turnstile y mover el botón de actualización a la esquina superior derecha.
 - fix: |Frontend| Volver al formulario de inicio de sesión cuando ya no se pueda crear un buzón y conservar la selección del teclado al pasar el cursor sobre opciones deshabilitadas.
 - fix: |Frontend| Conservar la URL de destino al reintentar la carga diferida de una página.

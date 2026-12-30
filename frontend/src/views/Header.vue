@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ref, computed, h, onMounted } from 'vue'
+import { ref, computed, onMounted, onUpdated, useTemplateRef } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { useScopedI18n } from '@/i18n/app'
 import { useHead } from '@unhead/vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Mail, User, ShieldCheck, Sun, Moon, Monitor, Globe, ChevronDown,
-  Menu, Activity, ExternalLink, Lock, HelpCircle
+  Menu, Activity, ExternalLink, Lock, HelpCircle, Palette
 } from '@lucide/vue'
 
 import { useIsMobile } from '../utils/composables'
-import { useGlobalState, type ThemeMode } from '../store'
+import { useGlobalState } from '../store'
 import { api } from '../api'
 import { getRouterPathWithLang, hashPassword } from '../utils'
 import { DEFAULT_LOCALE, isSupportedLocale, replaceLocaleInFullPath } from '../i18n/utils'
@@ -22,7 +23,7 @@ const message = useMessage()
 const notification = useNotification()
 
 const {
-  themeMode, setThemeMode, toggleDark, isDark, isTelegram, showAdminPage, showUserSystem,
+  themeMode, setThemeMode, isTelegram, showAdminPage, showUserSystem,
   showAuth, auth, loading, openSettings, preferredLocale, userSettings, announcement
 } = useGlobalState()
 const route = useRoute()
@@ -30,10 +31,29 @@ const router = useRouter()
 const isMobile = useIsMobile()
 
 const showMobileMenu = ref(false)
+const headerBar = useTemplateRef('headerBar')
+const primaryNav = useTemplateRef('primaryNav')
+
+const fitDesktopLabels = () => {
+  const bar = headerBar.value
+  const nav = primaryNav.value
+  if (!bar) return
+  delete bar.dataset.compact
+  if (!nav) return
+  for (const group of ['tools', 'navigation', 'brand']) {
+    if (nav.scrollWidth <= nav.clientWidth) break
+    bar.dataset.compact = group
+  }
+}
+
+useResizeObserver(headerBar, fitDesktopLabels)
+onUpdated(fitDesktopLabels)
+
 const activeNav = computed(() => {
   if (route.path.includes('user')) return 'user'
   if (route.path.includes('admin')) return 'admin'
   if (route.path.endsWith('/support')) return 'support'
+  if (route.path.endsWith('/appearance')) return 'appearance'
   return 'home'
 })
 
@@ -67,37 +87,13 @@ const currentLocaleLabel = computed(() => {
 })
 
 const { t, locale } = useScopedI18n('views.Header')
+const { t: adminT } = useScopedI18n('views.Admin')
 
-const toggleThemeLabel = computed(() => (isDark.value ? t('light') : t('dark')))
-
-const themeOptions = computed(() => [
-  {
-    key: 'auto',
-    label: t('themeAuto'),
-    icon: () => h(Monitor, { class: 'tw:h-3.5 tw:w-3.5' }),
-  },
-  {
-    key: 'light',
-    label: t('light'),
-    icon: () => h(Sun, { class: 'tw:h-3.5 tw:w-3.5' }),
-  },
-  {
-    key: 'dark',
-    label: t('dark'),
-    icon: () => h(Moon, { class: 'tw:h-3.5 tw:w-3.5' }),
-  },
-])
-
-const currentThemeLabel = computed(() => {
-  if (themeMode.value === 'auto') return t('themeAuto')
-  return themeMode.value === 'dark' ? t('dark') : t('light')
+const theme = computed(() => {
+  if (themeMode.value === 'light') return { icon: Sun, label: t('light'), next: 'dark' }
+  if (themeMode.value === 'dark') return { icon: Moon, label: t('dark'), next: 'auto' }
+  return { icon: Monitor, label: t('themeAuto'), next: 'light' }
 })
-
-const onSelectThemeMode = (key: string | number) => {
-  if (key === 'auto' || key === 'light' || key === 'dark') {
-    setThemeMode(key as ThemeMode)
-  }
-}
 
 const openSupportPage = async () => {
   showMobileMenu.value = false
@@ -180,11 +176,21 @@ const navItems = computed(() => [
     onClick: async () => {
       loading.value = true
       try {
-        await router.push(getRouterPathWithLang('/admin', locale.value))
+        await router.push(getRouterPathWithLang('/admin-portal', locale.value))
       } finally {
         loading.value = false
         showMobileMenu.value = false
       }
+    },
+  },
+  {
+    key: 'appearance',
+    label: adminT('appearance'),
+    icon: Palette,
+    show: isMobile.value,
+    onClick: async () => {
+      showMobileMenu.value = false
+      await router.push(getRouterPathWithLang('/appearance', locale.value))
     },
   },
 ].filter(item => item.show))
@@ -207,7 +213,7 @@ const logoClick = async () => {
     message.info('Change to admin Page')
     loading.value = true
     try {
-      await router.push(getRouterPathWithLang('/admin', locale.value))
+      await router.push(getRouterPathWithLang('/admin-portal', locale.value))
     } finally {
       loading.value = false
     }
@@ -226,24 +232,28 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="tw:box-border tw:sticky tw:top-0 tw:z-30 tw:h-14 tw:w-full tw:border-b tw:border-border tw:bg-card/90 tw:backdrop-blur-md">
-    <div class="header-extra tw:box-border tw:mx-auto tw:flex tw:h-full tw:max-w-7xl tw:items-center tw:justify-between tw:gap-3 tw:px-4 tw:sm:px-6">
+  <header class="tw:box-border tw:sticky tw:top-0 tw:z-30 tw:h-(--app-header-height) tw:w-full tw:border-b tw:border-border tw:bg-card/90 tw:backdrop-blur-md">
+    <div ref="headerBar" class="header-extra tw:box-border tw:mx-auto tw:flex tw:h-full tw:max-w-7xl tw:items-center tw:justify-between tw:gap-3 tw:px-4 tw:sm:px-6">
       <!-- Brand + Primary Navigation -->
       <div class="tw:flex tw:items-center tw:gap-3 tw:lg:gap-5 tw:min-w-0 tw:flex-1">
         <button
           type="button"
           class="tw:flex tw:items-center tw:min-w-0 tw:shrink tw:sm:shrink-0 tw:bg-transparent tw:border-0 tw:p-0 tw:cursor-pointer tw:text-start"
+          :title="openSettings.title || t('title')"
+          :aria-label="openSettings.title || t('title')"
           @click="logoClick"
         >
           <BrandTitle :showAdminBadge="activeNav === 'admin'" />
         </button>
 
-        <nav v-if="!isMobile" class="header-primary-nav tw:flex tw:items-center tw:gap-1 tw:min-w-0 tw:overflow-x-auto" aria-label="Primary">
+        <nav v-if="!isMobile" ref="primaryNav" class="header-primary-nav tw:flex tw:items-center tw:gap-1 tw:min-w-0 tw:overflow-x-auto" aria-label="Primary">
           <button
             v-for="item in navItems"
             :key="item.key"
             type="button"
             :aria-current="activeNav === item.key ? 'page' : undefined"
+            :aria-label="item.label"
+            :title="item.label"
             class="tw:box-border tw:inline-flex tw:items-center tw:gap-1.5 tw:shrink-0 tw:whitespace-nowrap tw:rounded-lg tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:transition-colors tw:duration-150 tw:cursor-pointer tw:border-0"
             :class="activeNav === item.key
               ? 'tw:bg-secondary tw:text-foreground'
@@ -290,32 +300,34 @@ onMounted(async () => {
             </button>
           </n-dropdown>
 
-          <n-dropdown
-            :options="themeOptions"
-            trigger="click"
-            class="header-theme-dropdown"
-            @select="onSelectThemeMode"
+          <UiButton
+            variant="ghost"
+            size="sm"
+            class="tw:gap-1.5 tw:px-2"
+            :title="adminT('appearance')"
+            :aria-label="adminT('appearance')"
+            :aria-current="activeNav === 'appearance' ? 'page' : undefined"
+            @click="router.push(getRouterPathWithLang('/appearance', locale))"
           >
-            <div class="tw:relative tw:group">
-              <button
-                type="button"
-                data-testid="header-theme-trigger"
-                class="tw:box-border tw:inline-flex tw:h-8 tw:items-center tw:gap-1 tw:rounded-lg tw:border tw:border-transparent tw:px-2 tw:text-xs tw:font-medium tw:text-muted-foreground tw:hover:bg-accent tw:hover:text-foreground tw:transition-colors tw:cursor-pointer tw:bg-transparent"
-                :aria-label="currentThemeLabel"
-              >
-                <Monitor v-if="themeMode === 'auto'" class="tw:h-4 tw:w-4" />
-                <Moon v-else-if="themeMode === 'dark'" class="tw:h-4 tw:w-4" />
-                <Sun v-else class="tw:h-4 tw:w-4" />
-              </button>
-              <span
-                role="tooltip"
-                class="tw:pointer-events-none tw:absolute tw:top-full tw:left-1/2 tw:-translate-x-1/2 tw:mt-1.5 tw:z-50 tw:whitespace-nowrap tw:rounded-md tw:border tw:border-border tw:bg-popover tw:px-2 tw:py-1 tw:text-xs tw:font-medium tw:text-popover-foreground tw:shadow-md tw:opacity-0 tw:transition-opacity tw:duration-150 tw:group-hover:opacity-100 tw:group-focus-within:opacity-100"
-              >
-                {{ currentThemeLabel }}
-              </span>
-            </div>
-          </n-dropdown>
+            <Palette class="tw:size-4" :class="{ 'tw:text-brand': activeNav === 'appearance' }" />
+            <span class="tool-label">{{ adminT('appearance') }}</span>
+          </UiButton>
+        </template>
 
+        <UiButton
+          variant="ghost"
+          :size="isMobile ? 'icon-sm' : 'sm'"
+          class="tw:gap-1.5 tw:md:px-2"
+          data-testid="header-theme-trigger"
+          :title="theme.label"
+          :aria-label="`${t('theme')}: ${theme.label}`"
+          @click="setThemeMode(theme.next)"
+        >
+          <component :is="theme.icon" class="tw:size-4" />
+          <span v-if="!isMobile" class="tool-label">{{ t('theme') }}</span>
+        </UiButton>
+
+        <template v-if="!isMobile">
           <div v-if="showSupportEntry" class="tw:relative tw:group">
             <button
               type="button"
@@ -325,10 +337,11 @@ onMounted(async () => {
               :class="activeNav === 'support'
                 ? 'tw:bg-secondary tw:text-foreground'
                 : 'tw:bg-transparent tw:text-muted-foreground tw:hover:bg-accent tw:hover:text-foreground'"
-              :aria-label="t('aboutAndSupport')"
+              :aria-label="t('support')"
               @click="openSupportPage"
             >
               <HelpCircle class="tw:h-4 tw:w-4" :class="activeNav === 'support' ? 'tw:text-brand' : ''" />
+              <span class="tool-label tw:ms-1.5">{{ t('support') }}</span>
             </button>
             <span
               role="tooltip"
@@ -353,15 +366,6 @@ onMounted(async () => {
         </template>
 
         <template v-else>
-          <button
-            type="button"
-            class="tw:box-border tw:inline-flex tw:h-8 tw:w-8 tw:items-center tw:justify-center tw:rounded-lg tw:text-muted-foreground tw:hover:bg-accent tw:hover:text-foreground tw:transition-colors tw:cursor-pointer tw:border-0 tw:bg-transparent"
-            :aria-label="toggleThemeLabel"
-            @click="toggleDark()"
-          >
-            <Sun v-if="isDark" class="tw:h-4 tw:w-4" />
-            <Moon v-else class="tw:h-4 tw:w-4" />
-          </button>
           <button
             type="button"
             class="tw:box-border tw:inline-flex tw:h-8 tw:items-center tw:gap-1.5 tw:rounded-lg tw:border tw:border-border tw:bg-background tw:px-2.5 tw:text-xs tw:font-medium tw:text-foreground tw:cursor-pointer"
@@ -427,28 +431,6 @@ onMounted(async () => {
         </div>
 
         <div class="tw:mt-5 tw:pt-4 tw:border-t tw:border-border tw:flex tw:flex-col tw:gap-2.5">
-          <!-- Inline 3-mode theme selector (Auto / Light / Dark) -->
-          <div class="tw:grid tw:grid-cols-3 tw:gap-1 tw:rounded-lg tw:bg-muted tw:p-1">
-            <button
-              v-for="mode in [
-                { key: 'auto', label: t('themeAuto'), icon: Monitor },
-                { key: 'light', label: t('light'), icon: Sun },
-                { key: 'dark', label: t('dark'), icon: Moon },
-              ]"
-              :key="mode.key"
-              type="button"
-              :aria-pressed="themeMode === mode.key"
-              class="tw:box-border tw:inline-flex tw:items-center tw:justify-center tw:gap-1 tw:rounded-md tw:py-2 tw:px-1.5 tw:text-xs tw:font-medium tw:border-0 tw:cursor-pointer tw:transition-all"
-              :class="themeMode === mode.key
-                ? 'tw:bg-card tw:text-foreground tw:shadow-2xs tw:ring-1 tw:ring-border'
-                : 'tw:bg-transparent tw:text-muted-foreground tw:hover:text-foreground'"
-              @click="setThemeMode(mode.key)"
-            >
-              <component :is="mode.icon" class="tw:h-3.5 tw:w-3.5 tw:shrink-0" :class="themeMode === mode.key ? 'tw:text-brand' : ''" />
-              <span class="tw:truncate">{{ mode.label }}</span>
-            </button>
-          </div>
-
           <n-dropdown
             :options="languageOptions"
             trigger="click"
@@ -521,6 +503,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.header-extra[data-compact] .tool-label,
+.header-extra:is([data-compact="navigation"], [data-compact="brand"]) .header-primary-nav span,
+.header-extra[data-compact="brand"] :deep(h3) {
+  display: none;
+}
+
 .header-primary-nav {
   scrollbar-width: none;
 }
